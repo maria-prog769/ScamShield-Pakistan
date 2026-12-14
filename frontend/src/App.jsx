@@ -32,6 +32,12 @@ function App() {
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
 
+  const [screenshotFile, setScreenshotFile] = useState(null);
+  const [screenshotPreview, setScreenshotPreview] = useState("");
+  const [screenshotResult, setScreenshotResult] = useState(null);
+  const [screenshotLoading, setScreenshotLoading] = useState(false);
+  const [screenshotError, setScreenshotError] = useState("");
+
   const [history, setHistory] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("scamShieldHistory")) || [];
@@ -60,10 +66,12 @@ function App() {
 
   function navigateTo(page) {
     setActivePage(page);
+
     if (
       page === "Scanner Home" ||
       page === "Scam SMS" ||
-      page === "Scam Email"
+      page === "Scam Email" ||
+      page === "Screenshot Scanner"
     ) {
       setScannerExpanded(true);
     }
@@ -119,6 +127,7 @@ function App() {
         id: Date.now(),
         date: new Date().toLocaleString()
       });
+
     } catch (err) {
       setError(
         err.message ||
@@ -165,6 +174,7 @@ function App() {
         id: Date.now(),
         date: new Date().toLocaleString()
       });
+
     } catch (err) {
       setEmailError(
         err.message ||
@@ -173,6 +183,109 @@ function App() {
     } finally {
       setEmailLoading(false);
     }
+  }
+
+  function selectScreenshot(event) {
+    const file = event.target.files?.[0];
+
+    setScreenshotError("");
+    setScreenshotResult(null);
+    setScreenshotFile(null);
+
+    if (!file) return;
+
+    const allowedExtensions = [
+      "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff"
+    ];
+
+    const extension = file.name.split(".").pop().toLowerCase();
+
+    if (!allowedExtensions.includes(extension)) {
+      setScreenshotPreview("");
+      setScreenshotError(
+        "Unsupported format. Select PNG, JPG, JPEG, WEBP, BMP or TIFF."
+      );
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+      setScreenshotPreview("");
+      setScreenshotError("Image size must not exceed 10 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setScreenshotFile(file);
+
+    if (screenshotPreview) {
+      URL.revokeObjectURL(screenshotPreview);
+    }
+
+    setScreenshotPreview(URL.createObjectURL(file));
+  }
+
+  async function scanScreenshot() {
+    if (!screenshotFile) {
+      setScreenshotError("Please select a screenshot first.");
+      return;
+    }
+
+    setScreenshotLoading(true);
+    setScreenshotError("");
+    setScreenshotResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("image", screenshotFile);
+
+      const response = await fetch(
+        "http://127.0.0.1:5000/api/scan-screenshot",
+        {
+          method: "POST",
+          body: formData
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to scan this screenshot.");
+      }
+
+      const screenshotData = {
+        ...data,
+        message: data.extracted_text,
+        type: "Screenshot",
+        id: Date.now(),
+        date: new Date().toLocaleString()
+      };
+
+      setScreenshotResult(screenshotData);
+      saveHistory(screenshotData);
+
+    } catch (err) {
+      setScreenshotError(
+        err.message ||
+        "Could not connect to the screenshot scanner."
+      );
+    } finally {
+      setScreenshotLoading(false);
+    }
+  }
+
+  function clearScreenshot() {
+    if (screenshotPreview) {
+      URL.revokeObjectURL(screenshotPreview);
+    }
+
+    setScreenshotFile(null);
+    setScreenshotPreview("");
+    setScreenshotResult(null);
+    setScreenshotError("");
+
+    const input = document.getElementById("screenshotInput");
+    if (input) input.value = "";
   }
 
   function clearHistory() {
@@ -190,8 +303,8 @@ function App() {
             <span className="hero-label">YOUR DIGITAL SAFETY PARTNER</span>
             <h2>Stay one step ahead of scams.</h2>
             <p>
-              Analyze suspicious messages and emails to identify
-              potential online fraud using Artificial Intelligence.
+              Analyze suspicious messages, emails and screenshots
+              to identify potential online fraud using Artificial Intelligence.
             </p>
             <button
               className="primary-button"
@@ -207,7 +320,7 @@ function App() {
           <div className="stat-card">
             <span>Total Scans</span>
             <h2>{totalScans}</h2>
-            <p>Messages and emails analyzed</p>
+            <p>Messages, emails and screenshots analyzed</p>
           </div>
 
           <div className="stat-card">
@@ -239,7 +352,7 @@ function App() {
                 <span>🔍</span>
                 <div>
                   <strong>Open Scam Scanner</strong>
-                  <p>Choose SMS or Email scanning</p>
+                  <p>Choose SMS, Email or Screenshot scanning</p>
                 </div>
                 <b>→</b>
               </button>
@@ -312,18 +425,21 @@ function App() {
             <span className="scanner-choice-link">Scan an email →</span>
           </button>
 
-          <div className="scanner-choice scanner-choice-disabled">
+          <button
+            className="scanner-choice"
+            onClick={() => navigateTo("Screenshot Scanner")}
+          >
             <span className="scanner-choice-icon">🖼️</span>
             <strong>Screenshot Scanner</strong>
-            <p>Upload screenshots and extract their text for analysis.</p>
-            <span className="scanner-coming">Coming next</span>
-          </div>
+            <p>Upload screenshots and extract text for scam analysis.</p>
+            <span className="scanner-choice-link">Scan an image →</span>
+          </button>
         </div>
       </section>
     );
   }
 
-  function renderResult(data, isEmail = false) {
+  function renderResult(data, isEmail = false, isScreenshot = false) {
     if (!data) return null;
 
     return (
@@ -370,10 +486,25 @@ function App() {
           )}
         </div>
 
-        <div className="message-box">
-          <span>Analyzed {isEmail ? "email" : "message"}</span>
-          <p>{isEmail ? data.email : data.message}</p>
-        </div>
+        {isScreenshot ? (
+          <>
+            <div className="message-box">
+              <span>Extracted Text (OCR)</span>
+              <p className="extracted-text">{data.extracted_text}</p>
+            </div>
+
+            <p className="result-warning">
+              ⚠️ Text was extracted using OCR and analyzed by the existing
+              SMS model. OCR errors and unsupported language patterns may
+              affect the result. This is not a separately trained image model.
+            </p>
+          </>
+        ) : (
+          <div className="message-box">
+            <span>Analyzed {isEmail ? "email" : "message"}</span>
+            <p>{isEmail ? data.email : data.message}</p>
+          </div>
+        )}
 
         {isEmail && (
           <p className="result-warning">
@@ -383,7 +514,7 @@ function App() {
           </p>
         )}
 
-        {!isEmail && (
+        {!isEmail && !isScreenshot && (
           <p className="result-warning">
             ⚠️ AI predictions can be incorrect. Do not rely on this result
             alone when deciding whether a message is safe.
@@ -427,6 +558,7 @@ function App() {
           >
             {loading ? "Analyzing..." : "🔍 Analyze Message"}
           </button>
+
           <button
             className="secondary-button"
             onClick={() => {
@@ -467,9 +599,7 @@ function App() {
             placeholder="Paste the email text here..."
             rows={9}
           />
-          <span className="char-count">
-            {emailText.length} characters
-          </span>
+          <span className="char-count">{emailText.length} characters</span>
         </div>
 
         <div className="scanner-actions">
@@ -480,6 +610,7 @@ function App() {
           >
             {emailLoading ? "Analyzing..." : "📧 Analyze Email"}
           </button>
+
           <button
             className="secondary-button"
             onClick={() => {
@@ -492,10 +623,150 @@ function App() {
           </button>
         </div>
 
-        {emailError && (
-          <div className="error-message">{emailError}</div>
-        )}
+        {emailError && <div className="error-message">{emailError}</div>}
         {renderResult(emailResult, true)}
+      </section>
+    );
+  }
+
+  function renderScreenshotScanner() {
+    return (
+      <section className="content-card scanner-card">
+        <div className="scanner-head">
+          <div className="scanner-head-icon">🖼️</div>
+          <div>
+            <h2>Screenshot Scam Scanner</h2>
+            <p>
+              Upload a screenshot of a suspicious message, payment
+              notification, WhatsApp chat or banking alert.
+            </p>
+          </div>
+        </div>
+
+        <div className="screenshot-upload-area">
+          <div className="screenshot-upload-icon">📤</div>
+
+          <h3>Upload Your Screenshot</h3>
+
+          <p>
+            Select an image from your device for text extraction and analysis.
+          </p>
+
+          <label htmlFor="screenshotInput" className="upload-button">
+            Choose Image
+          </label>
+
+          <input
+            id="screenshotInput"
+            type="file"
+            accept=".png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff,image/*"
+            onChange={selectScreenshot}
+            hidden
+          />
+
+          <span className="upload-formats">
+            PNG, JPG, JPEG, WEBP, BMP, TIFF · Maximum 10 MB
+          </span>
+        </div>
+
+        {screenshotFile && (
+          <div className="screenshot-preview-card">
+            <div className="preview-heading">
+              <div>
+                <h3>Selected Screenshot</h3>
+                <p>{screenshotFile.name}</p>
+              </div>
+              <button
+                className="secondary-button"
+                onClick={clearScreenshot}
+                disabled={screenshotLoading}
+              >
+                Remove
+              </button>
+            </div>
+
+            {screenshotPreview && (
+              <div className="screenshot-image-preview">
+                <img
+                  src={screenshotPreview}
+                  alt="Selected screenshot preview"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="screenshot-file-info">
+              <span>File size</span>
+              <strong>
+                {(screenshotFile.size / (1024 * 1024)).toFixed(2)} MB
+              </strong>
+            </div>
+
+            <div className="scanner-actions">
+              <button
+                className="primary-button"
+                onClick={scanScreenshot}
+                disabled={screenshotLoading}
+              >
+                {screenshotLoading
+                  ? "Extracting Text & Analyzing..."
+                  : "🔍 Scan Screenshot"}
+              </button>
+
+              <button
+                className="secondary-button"
+                onClick={clearScreenshot}
+                disabled={screenshotLoading}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
+        {screenshotError && (
+          <div className="error-message">{screenshotError}</div>
+        )}
+
+        {screenshotLoading && (
+          <div className="screenshot-loading">
+            <div className="loading-spinner" />
+            <p>
+              Extracting text and analyzing the screenshot.
+              Please wait...
+            </p>
+          </div>
+        )}
+
+        {renderResult(screenshotResult, false, true)}
+
+        <div className="screenshot-information">
+          <h3>How Screenshot Scanning Works</h3>
+
+          <div className="screenshot-info-grid">
+            <div>
+              <strong>01. Upload</strong>
+              <p>Select a screenshot from your device.</p>
+            </div>
+
+            <div>
+              <strong>02. OCR Extraction</strong>
+              <p>Tesseract extracts readable English and Urdu text.</p>
+            </div>
+
+            <div>
+              <strong>03. AI Analysis</strong>
+              <p>The extracted text is analyzed by the existing SMS model.</p>
+            </div>
+
+            <div>
+              <strong>04. Results</strong>
+              <p>Review the prediction, risk level and extracted text.</p>
+            </div>
+          </div>
+        </div>
       </section>
     );
   }
@@ -506,8 +777,9 @@ function App() {
         <div className="history-heading">
           <div>
             <h2>Scan History</h2>
-            <p>Your previously analyzed messages and emails.</p>
+            <p>Your previously analyzed messages, emails and screenshots.</p>
           </div>
+
           {history.length > 0 && (
             <button className="secondary-button" onClick={clearHistory}>
               Clear History
@@ -517,7 +789,7 @@ function App() {
 
         {history.length === 0 ? (
           <div className="history-empty">
-            No scan history yet. Analyze your first message or email!
+            No scan history yet. Analyze your first message, email or screenshot!
           </div>
         ) : (
           <div className="history-list">
@@ -533,7 +805,9 @@ function App() {
                   </div>
                   <small>{item.date}</small>
                 </div>
+
                 <p className="history-message">{item.message}</p>
+
                 <span className="history-risk">
                   Risk: {item.risk_level}
                 </span>
@@ -549,14 +823,22 @@ function App() {
     switch (activePage) {
       case "Dashboard":
         return renderDashboard();
+
       case "Scanner Home":
         return renderScannerHome();
+
       case "Scam SMS":
         return renderSmsScanner();
+
       case "Scam Email":
         return renderEmailScanner();
+
+      case "Screenshot Scanner":
+        return renderScreenshotScanner();
+
       case "Scan History":
         return renderHistory();
+
       default:
         return (
           <section className="content-card coming-soon">
@@ -566,6 +848,7 @@ function App() {
               This section will be developed in the next stages
               of ScamShield Pakistan.
             </p>
+
             <button
               className="primary-button"
               onClick={() => navigateTo("Dashboard")}
@@ -580,20 +863,22 @@ function App() {
   const scannerPage = [
     "Scanner Home",
     "Scam SMS",
-    "Scam Email"
+    "Scam Email",
+    "Screenshot Scanner"
   ].includes(activePage);
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-  <div className="brand-icon">S</div>
-  <div className="brand-text">
-    <h2>ScamShield</h2>
-    <span>PAKISTAN</span>
-    <p className="brand-tagline">AI-Powered Scam Detection</p>
-  </div>
-</div>
+          <div className="brand-icon">S</div>
+
+          <div className="brand-text">
+            <h2>ScamShield</h2>
+            <span>PAKISTAN</span>
+            <p className="brand-tagline">AI-Powered Scam Detection</p>
+          </div>
+        </div>
 
         <p className="menu-heading">MAIN MENU</p>
 
@@ -609,7 +894,10 @@ function App() {
             className={`menu-item ${scannerPage ? "active" : ""}`}
             onClick={() => {
               setScannerExpanded(!scannerExpanded);
-              if (!scannerPage) setActivePage("Scanner Home");
+
+              if (!scannerPage) {
+                setActivePage("Scanner Home");
+              }
             }}
           >
             🔍 &nbsp; Scam Scanner
@@ -635,12 +923,10 @@ function App() {
               </button>
 
               <button
-                className="submenu-item submenu-disabled"
-                onClick={() => navigateTo("Scanner Home")}
-                title="Screenshot scanning will be added next"
+                className={`submenu-item ${activePage === "Screenshot Scanner" ? "active" : ""}`}
+                onClick={() => navigateTo("Screenshot Scanner")}
               >
                 🖼️ &nbsp; Screenshot Scanner
-                <small>Coming soon</small>
               </button>
             </div>
           )}
@@ -673,6 +959,7 @@ function App() {
             <h3>Stay Protected</h3>
             <p>Think before you click. Stay safe online.</p>
           </div>
+
           <p className="version">ScamShield Pakistan v1.0</p>
         </div>
       </aside>
@@ -682,7 +969,9 @@ function App() {
           <div>
             <p className="welcome">WELCOME TO SCAMSHIELD</p>
             <h1>
-              {activePage === "Scanner Home" ? "Scam Scanner" : activePage}
+              {activePage === "Scanner Home"
+                ? "Scam Scanner"
+                : activePage}
             </h1>
           </div>
 

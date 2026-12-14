@@ -7,3 +7,5 @@ uploads/*
 !uploads/.gitkeep
 .env
 *.log
+dataset/
+urd.traineddata
