@@ -1,0 +1,101 @@
+{
+    "project": "ScamShield Pakistan",
+    "model_type": "Email Phishing Detection",
+    "dataset": "International Email Phishing Dataset",
+    "dataset_language": "English",
+    "positive_class": "Phishing Email",
+    "negative_class": "Safe Email",
+    "total_emails": 17513,
+    "training_emails": 14010,
+    "testing_emails": 3503,
+    "removed_conflicting_duplicates": 1,
+    "selected_model": "Logistic Regression",
+    "results": {
+        "Logistic Regression": {
+            "accuracy": 0.9832,
+            "precision_phishing": 0.9771,
+            "recall_phishing": 0.9778,
+            "f1_phishing": 0.9774,
+            "confusion_matrix": [
+                [
+                    2166,
+                    30
+                ],
+                [
+                    29,
+                    1278
+                ]
+            ],
+            "classification_report": {
+                "Safe Email": {
+                    "precision": 0.9867881548974943,
+                    "recall": 0.9863387978142076,
+                    "f1-score": 0.9865634251878843,
+                    "support": 2196.0
+                },
+                "Phishing Email": {
+                    "precision": 0.9770642201834863,
+                    "recall": 0.9778117827084928,
+                    "f1-score": 0.9774378585086042,
+                    "support": 1307.0
+                },
+                "accuracy": 0.9831572937482158,
+                "macro avg": {
+                    "precision": 0.9819261875404903,
+                    "recall": 0.9820752902613502,
+                    "f1-score": 0.9820006418482443,
+                    "support": 3503.0
+                },
+                "weighted avg": {
+                    "precision": 0.9831600696359447,
+                    "recall": 0.9831572937482158,
+                    "f1-score": 0.9831585962841393,
+                    "support": 3503.0
+                }
+            }
+        },
+        "Naive Bayes": {
+            "accuracy": 0.9757,
+            "precision_phishing": 0.9912,
+            "recall_phishing": 0.9434,
+            "f1_phishing": 0.9667,
+            "confusion_matrix": [
+                [
+                    2185,
+                    11
+                ],
+                [
+                    74,
+                    1233
+                ]
+            ],
+            "classification_report": {
+                "Safe Email": {
+                    "precision": 0.9672421425409473,
+                    "recall": 0.9949908925318761,
+                    "f1-score": 0.9809203142536476,
+                    "support": 2196.0
+                },
+                "Phishing Email": {
+                    "precision": 0.9911575562700965,
+                    "recall": 0.9433817903596021,
+                    "f1-score": 0.9666797334378675,
+                    "support": 1307.0
+                },
+                "accuracy": 0.9757350842135313,
+                "macro avg": {
+                    "precision": 0.9791998494055218,
+                    "recall": 0.9691863414457391,
+                    "f1-score": 0.9738000238457576,
+                    "support": 3503.0
+                },
+                "weighted avg": {
+                    "precision": 0.9761651929959853,
+                    "recall": 0.9757350842135313,
+                    "f1-score": 0.9756070287480167,
+                    "support": 3503.0
+                }
+            }
+        }
+    }
+}
