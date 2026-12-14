@@ -1309,3 +1309,11 @@ button.scanner-choice:hover {
     grid-column: auto;
   }
 }
+.brand-tagline {
+  font-size: 10px;
+  font-weight: 500;
+  color: #94a3b8;
+  margin: 5px 0 0;
+  letter-spacing: 0.3px;
+  line-height: 1.4;
+}

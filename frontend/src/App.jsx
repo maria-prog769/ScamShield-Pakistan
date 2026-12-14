@@ -587,12 +587,13 @@ function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-icon">S</div>
-          <div className="brand-text">
-            <h2>ScamShield</h2>
-            <span>PAKISTAN</span>
-          </div>
-        </div>
+  <div className="brand-icon">S</div>
+  <div className="brand-text">
+    <h2>ScamShield</h2>
+    <span>PAKISTAN</span>
+    <p className="brand-tagline">AI-Powered Scam Detection</p>
+  </div>
+</div>
 
         <p className="menu-heading">MAIN MENU</p>
 
