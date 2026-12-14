@@ -1,6 +1,69 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
+
+/* ---------- Theme catalogue ---------- */
+
+const lightThemes = [
+  { id: "ocean", name: "Ocean Breeze", color: "#0fa897", bg: "#f3f6fa", surface: "#ffffff", ink: "#0b1b2e" },
+  { id: "sky", name: "Sky Blue", color: "#3b82f6", bg: "#f2f6fd", surface: "#ffffff", ink: "#0f1f3d" },
+  { id: "tea", name: "Green Tea", color: "#5f9e6e", bg: "#f4f8f3", surface: "#ffffff", ink: "#1d3326" },
+  { id: "pink", name: "Rose Pink", color: "#e0719b", bg: "#fdf5f8", surface: "#ffffff", ink: "#3a2030" },
+  { id: "grey", name: "Light Grey", color: "#64748b", bg: "#f3f4f6", surface: "#ffffff", ink: "#1f2937" },
+  { id: "lavender", name: "Lavender Mist", color: "#8b73d1", bg: "#f6f4fc", surface: "#ffffff", ink: "#2a2445" }
+];
+
+const darkThemes = [
+  { id: "midnight", name: "Midnight Navy", color: "#4f7cf0", bg: "#0e1526", surface: "#172036", ink: "#0a101f" },
+  { id: "deepocean", name: "Deep Ocean", color: "#12a595", bg: "#0a1a1f", surface: "#122930", ink: "#071217" },
+  { id: "forest", name: "Forest Night", color: "#3f9a5e", bg: "#0e1812", surface: "#16241b", ink: "#09110c" },
+  { id: "plum", name: "Plum Velvet", color: "#cc5a8e", bg: "#1b1220", surface: "#271a2e", ink: "#140d18" },
+  { id: "graphite", name: "Graphite", color: "#5d6b85", bg: "#121316", surface: "#1c1e23", ink: "#0c0d10" },
+  { id: "violet", name: "Violet Dusk", color: "#7c5ce0", bg: "#14111f", surface: "#1e1a2e", ink: "#0e0b17" }
+];
+
+const defaultSettings = {
+  mode: "light",
+  lightTheme: "ocean",
+  darkTheme: "midnight",
+  hoverEffects: true,
+  animations: true,
+  fontSize: "medium",
+  cardCorners: "rounded",
+  compactSidebar: false
+};
+
+function loadSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("scamShieldSettings") || "{}");
+    const merged = { ...defaultSettings, ...saved };
+
+    // Migrate settings saved by the older single-theme version
+    if (saved.theme && !saved.mode) {
+      if (saved.theme === "midnight") {
+        merged.mode = "dark";
+      } else {
+        const legacy = { ocean: "ocean", rose: "pink", lavender: "lavender", sage: "tea" };
+        merged.lightTheme = legacy[saved.theme] || defaultSettings.lightTheme;
+      }
+    }
+
+    if (!["light", "dark"].includes(merged.mode)) {
+      merged.mode = defaultSettings.mode;
+    }
+    if (!lightThemes.some((t) => t.id === merged.lightTheme)) {
+      merged.lightTheme = defaultSettings.lightTheme;
+    }
+    if (!darkThemes.some((t) => t.id === merged.darkTheme)) {
+      merged.darkTheme = defaultSettings.darkTheme;
+    }
+
+    return merged;
+  } catch {
+    return { ...defaultSettings };
+  }
+}
+
+/* ---------- Presentation helpers (UI only) ---------- */
 
 function getTone(item) {
   if (
@@ -18,9 +81,39 @@ function toPercent(value) {
   return Math.min(100, Math.max(0, number));
 }
 
+function typeIcon(type) {
+  if (type === "Email") return "📧";
+  if (type === "Screenshot") return "🖼️";
+  return "💬";
+}
+
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [scannerExpanded, setScannerExpanded] = useState(false);
+
+  const [settings, setSettings] = useState(loadSettings);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("scamShieldSettings", JSON.stringify(settings));
+    } catch {
+      console.error("Could not save settings.");
+    }
+  }, [settings]);
+
+  function updateSetting(key, value) {
+    setSettings((previous) => ({
+      ...previous,
+      [key]: value
+    }));
+  }
+
+  function resetSettings() {
+    setSettings({ ...defaultSettings });
+  }
+
+  const activeTheme =
+    settings.mode === "dark" ? settings.darkTheme : settings.lightTheme;
 
   const [message, setMessage] = useState("");
   const [result, setResult] = useState(null);
@@ -45,6 +138,9 @@ function App() {
       return [];
     }
   });
+
+  const [historyFilter, setHistoryFilter] = useState("All");
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const totalScans = history.length;
 
@@ -77,19 +173,21 @@ function App() {
     }
   }
 
+  function persistHistory(updatedHistory) {
+    try {
+      localStorage.setItem(
+        "scamShieldHistory",
+        JSON.stringify(updatedHistory)
+      );
+    } catch {
+      console.error("Could not save scan history.");
+    }
+  }
+
   function saveHistory(record) {
     setHistory((previousHistory) => {
       const updatedHistory = [record, ...previousHistory];
-
-      try {
-        localStorage.setItem(
-          "scamShieldHistory",
-          JSON.stringify(updatedHistory)
-        );
-      } catch {
-        console.error("Could not save scan history.");
-      }
-
+      persistHistory(updatedHistory);
       return updatedHistory;
     });
   }
@@ -127,7 +225,6 @@ function App() {
         id: Date.now(),
         date: new Date().toLocaleString()
       });
-
     } catch (err) {
       setError(
         err.message ||
@@ -174,7 +271,6 @@ function App() {
         id: Date.now(),
         date: new Date().toLocaleString()
       });
-
     } catch (err) {
       setEmailError(
         err.message ||
@@ -263,7 +359,6 @@ function App() {
 
       setScreenshotResult(screenshotData);
       saveHistory(screenshotData);
-
     } catch (err) {
       setScreenshotError(
         err.message ||
@@ -288,12 +383,59 @@ function App() {
     if (input) input.value = "";
   }
 
-  function clearHistory() {
-    if (window.confirm("Are you sure you want to clear all scan history?")) {
-      setHistory([]);
-      localStorage.removeItem("scamShieldHistory");
-    }
+  /* ---------- History deletion (dialog based) ---------- */
+
+  function requestDeleteAll() {
+    setDeleteTarget({ type: "all" });
   }
+
+  function requestDeleteOne(id) {
+    setDeleteTarget({ type: "one", id });
+  }
+
+  function closeDeleteDialog() {
+    setDeleteTarget(null);
+  }
+
+  function confirmDelete() {
+    if (!deleteTarget) return;
+
+    if (deleteTarget.type === "all") {
+      setHistory([]);
+      try {
+        localStorage.removeItem("scamShieldHistory");
+      } catch {
+        console.error("Could not clear scan history.");
+      }
+      setHistoryFilter("All");
+    } else {
+      const updatedHistory = history.filter(
+        (item) => item.id !== deleteTarget.id
+      );
+      setHistory(updatedHistory);
+      persistHistory(updatedHistory);
+    }
+
+    setDeleteTarget(null);
+  }
+
+  useEffect(() => {
+    if (!deleteTarget) return undefined;
+
+    function handleKey(event) {
+      if (event.key === "Escape") setDeleteTarget(null);
+    }
+
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [deleteTarget]);
+
+  const itemToDelete =
+    deleteTarget && deleteTarget.type === "one"
+      ? history.find((item) => item.id === deleteTarget.id)
+      : null;
+
+  /* ---------- Pages ---------- */
 
   function renderDashboard() {
     return (
@@ -322,19 +464,16 @@ function App() {
             <h2>{totalScans}</h2>
             <p>Messages, emails and screenshots analyzed</p>
           </div>
-
           <div className="stat-card">
             <span>Likely Scams</span>
             <h2>{scamCount}</h2>
             <p>Potential threats</p>
           </div>
-
           <div className="stat-card">
             <span>Suspicious</span>
             <h2>{suspiciousCount}</h2>
             <p>Need more attention</p>
           </div>
-
           <div className="stat-card">
             <span>Likely Legitimate</span>
             <h2>{legitimateCount}</h2>
@@ -366,11 +505,11 @@ function App() {
                 <b>→</b>
               </button>
 
-              <button onClick={() => navigateTo("Model Analytics")}>
-                <span>📊</span>
+              <button onClick={() => navigateTo("Settings")}>
+                <span>🎨</span>
                 <div>
-                  <strong>Model Analytics</strong>
-                  <p>Explore machine learning performance</p>
+                  <strong>Appearance &amp; Settings</strong>
+                  <p>Switch light or dark mode and pick a theme</p>
                 </div>
                 <b>→</b>
               </button>
@@ -492,7 +631,6 @@ function App() {
               <span>Extracted Text (OCR)</span>
               <p className="extracted-text">{data.extracted_text}</p>
             </div>
-
             <p className="result-warning">
               ⚠️ Text was extracted using OCR and analyzed by the existing
               SMS model. OCR errors and unsupported language patterns may
@@ -558,7 +696,6 @@ function App() {
           >
             {loading ? "Analyzing..." : "🔍 Analyze Message"}
           </button>
-
           <button
             className="secondary-button"
             onClick={() => {
@@ -610,7 +747,6 @@ function App() {
           >
             {emailLoading ? "Analyzing..." : "📧 Analyze Email"}
           </button>
-
           <button
             className="secondary-button"
             onClick={() => {
@@ -645,17 +781,13 @@ function App() {
 
         <div className="screenshot-upload-area">
           <div className="screenshot-upload-icon">📤</div>
-
           <h3>Upload Your Screenshot</h3>
-
           <p>
             Select an image from your device for text extraction and analysis.
           </p>
-
           <label htmlFor="screenshotInput" className="upload-button">
             Choose Image
           </label>
-
           <input
             id="screenshotInput"
             type="file"
@@ -663,7 +795,6 @@ function App() {
             onChange={selectScreenshot}
             hidden
           />
-
           <span className="upload-formats">
             PNG, JPG, JPEG, WEBP, BMP, TIFF · Maximum 10 MB
           </span>
@@ -714,7 +845,6 @@ function App() {
                   ? "Extracting Text & Analyzing..."
                   : "🔍 Scan Screenshot"}
               </button>
-
               <button
                 className="secondary-button"
                 onClick={clearScreenshot}
@@ -744,23 +874,19 @@ function App() {
 
         <div className="screenshot-information">
           <h3>How Screenshot Scanning Works</h3>
-
           <div className="screenshot-info-grid">
             <div>
               <strong>01. Upload</strong>
               <p>Select a screenshot from your device.</p>
             </div>
-
             <div>
               <strong>02. OCR Extraction</strong>
               <p>Tesseract extracts readable English and Urdu text.</p>
             </div>
-
             <div>
               <strong>03. AI Analysis</strong>
               <p>The extracted text is analyzed by the existing SMS model.</p>
             </div>
-
             <div>
               <strong>04. Results</strong>
               <p>Review the prediction, risk level and extracted text.</p>
@@ -772,49 +898,353 @@ function App() {
   }
 
   function renderHistory() {
+    const filters = ["All", "SMS", "Email", "Screenshot"];
+
+    const countFor = (filter) =>
+      filter === "All"
+        ? history.length
+        : history.filter((item) => (item.type || "SMS") === filter).length;
+
+    const visibleHistory =
+      historyFilter === "All"
+        ? history
+        : history.filter((item) => (item.type || "SMS") === historyFilter);
+
     return (
-      <section className="content-card">
+      <section className="content-card history-card">
         <div className="history-heading">
           <div>
             <h2>Scan History</h2>
             <p>Your previously analyzed messages, emails and screenshots.</p>
           </div>
-
           {history.length > 0 && (
-            <button className="secondary-button" onClick={clearHistory}>
-              Clear History
+            <button className="danger-outline-button" onClick={requestDeleteAll}>
+              🗑️ Clear All
             </button>
           )}
         </div>
 
-        {history.length === 0 ? (
-          <div className="history-empty">
-            No scan history yet. Analyze your first message, email or screenshot!
-          </div>
-        ) : (
-          <div className="history-list">
-            {history.map((item) => (
-              <div
-                className={`history-item tone-${getTone(item)}`}
-                key={item.id}
+        {history.length > 0 && (
+          <div className="history-filters">
+            {filters.map((filter) => (
+              <button
+                key={filter}
+                type="button"
+                className={`filter-chip ${historyFilter === filter ? "active" : ""}`}
+                onClick={() => setHistoryFilter(filter)}
               >
-                <div className="history-top">
-                  <div>
-                    <span>{item.type || "SMS"}</span>
-                    <h3>{item.result}</h3>
-                  </div>
-                  <small>{item.date}</small>
-                </div>
-
-                <p className="history-message">{item.message}</p>
-
-                <span className="history-risk">
-                  Risk: {item.risk_level}
-                </span>
-              </div>
+                {filter}
+                <span>{countFor(filter)}</span>
+              </button>
             ))}
           </div>
         )}
+
+        {history.length === 0 ? (
+          <div className="history-empty">
+            <div className="history-empty-icon">📭</div>
+            <strong>No scan history yet</strong>
+            <p>Analyze your first message, email or screenshot!</p>
+            <button
+              className="primary-button"
+              onClick={() => navigateTo("Scanner Home")}
+            >
+              Start Scanning →
+            </button>
+          </div>
+        ) : visibleHistory.length === 0 ? (
+          <div className="history-empty">
+            <div className="history-empty-icon">🔎</div>
+            <strong>Nothing here</strong>
+            <p>No {historyFilter} scans in your history.</p>
+          </div>
+        ) : (
+          <div className="history-list">
+            {visibleHistory.map((item) => {
+              const type = item.type || "SMS";
+
+              return (
+                <div
+                  className={`history-item tone-${getTone(item)}`}
+                  key={item.id}
+                >
+                  <div className="history-top">
+                    <div className="history-title">
+                      <span className="history-type">
+                        {typeIcon(type)} {type}
+                      </span>
+                      <h3>{item.result}</h3>
+                    </div>
+
+                    <div className="history-side">
+                      <small>{item.date}</small>
+                      <button
+                        type="button"
+                        className="history-delete"
+                        onClick={() => requestDeleteOne(item.id)}
+                        aria-label="Delete this scan"
+                        title="Delete this scan"
+                      >
+                        🗑️
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="history-message">{item.message}</p>
+
+                  <div className="history-chips">
+                    <span className="history-risk">
+                      Risk: {item.risk_level}
+                    </span>
+                    {item.phishing_score !== undefined && (
+                      <span className="history-risk">
+                        Phishing score: {item.phishing_score}%
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  function renderSettings() {
+    const themeList = settings.mode === "dark" ? darkThemes : lightThemes;
+    const themeKey = settings.mode === "dark" ? "darkTheme" : "lightTheme";
+    const selectedThemeId = settings[themeKey];
+
+    return (
+      <section className="settings-page">
+        <div className="settings-intro">
+          <div className="settings-intro-icon">⚙️</div>
+          <div>
+            <h2>Personalize Your Experience</h2>
+            <p>
+              Customize the appearance and behavior of your ScamShield
+              dashboard. Your preferences are saved automatically.
+            </p>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <div className="settings-section-heading">
+            <div>
+              <h3>Appearance Mode</h3>
+              <p>Choose between a bright or a dark interface.</p>
+            </div>
+            <span className="settings-section-icon">🌗</span>
+          </div>
+
+          <div className="mode-switch">
+            <button
+              type="button"
+              className={`mode-option ${settings.mode === "light" ? "selected" : ""}`}
+              onClick={() => updateSetting("mode", "light")}
+            >
+              <span className="mode-option-icon">☀️</span>
+              <span className="mode-option-text">
+                <strong>Light Mode</strong>
+                <small>Clean and bright for daytime use.</small>
+              </span>
+              <span className="mode-option-check">
+                {settings.mode === "light" ? "✓" : ""}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={`mode-option ${settings.mode === "dark" ? "selected" : ""}`}
+              onClick={() => updateSetting("mode", "dark")}
+            >
+              <span className="mode-option-icon">🌙</span>
+              <span className="mode-option-text">
+                <strong>Dark Mode</strong>
+                <small>Easy on the eyes in low light.</small>
+              </span>
+              <span className="mode-option-check">
+                {settings.mode === "dark" ? "✓" : ""}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <div className="settings-section-heading">
+            <div>
+              <h3>
+                {settings.mode === "dark" ? "Dark Themes" : "Light Themes"}
+              </h3>
+              <p>
+                {settings.mode === "dark"
+                  ? "Pick the dark color style you like most."
+                  : "Pick the light color style you like most."}
+              </p>
+            </div>
+            <span className="settings-section-icon">🎨</span>
+          </div>
+
+          <div className="theme-grid">
+            {themeList.map((theme) => (
+              <button
+                type="button"
+                key={theme.id}
+                className={`theme-card ${selectedThemeId === theme.id ? "selected" : ""}`}
+                onClick={() => updateSetting(themeKey, theme.id)}
+              >
+                <div
+                  className="theme-preview"
+                  style={{
+                    "--p-color": theme.color,
+                    "--p-bg": theme.bg,
+                    "--p-surface": theme.surface,
+                    "--p-ink": theme.ink
+                  }}
+                >
+                  <div className="theme-preview-sidebar" />
+                  <div className="theme-preview-content">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+                </div>
+                <div className="theme-card-bottom">
+                  <span
+                    className="theme-color-dot"
+                    style={{ background: theme.color }}
+                  />
+                  <strong>{theme.name}</strong>
+                  <span className="theme-check">
+                    {selectedThemeId === theme.id ? "✓" : ""}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <div className="settings-section-heading">
+            <div>
+              <h3>Interface Preferences</h3>
+              <p>Control the way the dashboard responds.</p>
+            </div>
+            <span className="settings-section-icon">✨</span>
+          </div>
+
+          <div className="settings-options">
+            <div className="setting-option">
+              <div className="setting-option-icon">🖱️</div>
+              <div className="setting-option-text">
+                <strong>Hover Effects</strong>
+                <p>Enable interactive effects when hovering over buttons and cards.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.hoverEffects}
+                className={`setting-switch ${settings.hoverEffects ? "on" : ""}`}
+                onClick={() => updateSetting("hoverEffects", !settings.hoverEffects)}
+              >
+                <span />
+              </button>
+            </div>
+
+            <div className="setting-option">
+              <div className="setting-option-icon">🎞️</div>
+              <div className="setting-option-text">
+                <strong>Animations</strong>
+                <p>Enable smooth transitions and interface animations.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.animations}
+                className={`setting-switch ${settings.animations ? "on" : ""}`}
+                onClick={() => updateSetting("animations", !settings.animations)}
+              >
+                <span />
+              </button>
+            </div>
+
+            <div className="setting-option">
+              <div className="setting-option-icon">📐</div>
+              <div className="setting-option-text">
+                <strong>Compact Sidebar</strong>
+                <p>Use a narrower sidebar to give more room to the main content.</p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.compactSidebar}
+                className={`setting-switch ${settings.compactSidebar ? "on" : ""}`}
+                onClick={() => updateSetting("compactSidebar", !settings.compactSidebar)}
+              >
+                <span />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <div className="settings-section-heading">
+            <div>
+              <h3>Display Settings</h3>
+              <p>Adjust text size and card appearance.</p>
+            </div>
+            <span className="settings-section-icon">🪄</span>
+          </div>
+
+          <div className="settings-select-grid">
+            <label className="settings-select-card">
+              <span className="settings-select-icon">🔤</span>
+              <span>
+                <strong>Font Size</strong>
+                <small>Choose your preferred text size.</small>
+              </span>
+              <select
+                value={settings.fontSize}
+                onChange={(event) => updateSetting("fontSize", event.target.value)}
+              >
+                <option value="small">Small</option>
+                <option value="medium">Medium</option>
+                <option value="large">Large</option>
+              </select>
+            </label>
+
+            <label className="settings-select-card">
+              <span className="settings-select-icon">▢</span>
+              <span>
+                <strong>Card Corners</strong>
+                <small>Change the shape of cards and panels.</small>
+              </span>
+              <select
+                value={settings.cardCorners}
+                onChange={(event) => updateSetting("cardCorners", event.target.value)}
+              >
+                <option value="soft">Soft</option>
+                <option value="rounded">Rounded</option>
+                <option value="sharp">Sharp</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div className="settings-footer">
+          <div>
+            <strong>Restore Default Settings</strong>
+            <p>Return the interface to its original appearance.</p>
+          </div>
+          <button className="reset-settings-button" onClick={resetSettings}>
+            ↺ Reset Settings
+          </button>
+        </div>
+
+        <p className="settings-saved-note">
+          <span>●</span> Your settings are saved automatically on this device.
+        </p>
       </section>
     );
   }
@@ -823,22 +1253,18 @@ function App() {
     switch (activePage) {
       case "Dashboard":
         return renderDashboard();
-
       case "Scanner Home":
         return renderScannerHome();
-
       case "Scam SMS":
         return renderSmsScanner();
-
       case "Scam Email":
         return renderEmailScanner();
-
       case "Screenshot Scanner":
         return renderScreenshotScanner();
-
       case "Scan History":
         return renderHistory();
-
+      case "Settings":
+        return renderSettings();
       default:
         return (
           <section className="content-card coming-soon">
@@ -848,7 +1274,6 @@ function App() {
               This section will be developed in the next stages
               of ScamShield Pakistan.
             </p>
-
             <button
               className="primary-button"
               onClick={() => navigateTo("Dashboard")}
@@ -868,11 +1293,16 @@ function App() {
   ].includes(activePage);
 
   return (
-    <div className="app">
+    <div
+      className={`app ${settings.hoverEffects ? "hover-enabled" : "hover-disabled"} ${settings.animations ? "animations-enabled" : "animations-disabled"} ${settings.compactSidebar ? "compact-sidebar" : ""}`}
+      data-mode={settings.mode}
+      data-theme={activeTheme}
+      data-font={settings.fontSize}
+      data-corners={settings.cardCorners}
+    >
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-icon">S</div>
-
           <div className="brand-text">
             <h2>ScamShield</h2>
             <span>PAKISTAN</span>
@@ -894,10 +1324,7 @@ function App() {
             className={`menu-item ${scannerPage ? "active" : ""}`}
             onClick={() => {
               setScannerExpanded(!scannerExpanded);
-
-              if (!scannerPage) {
-                setActivePage("Scanner Home");
-              }
+              if (!scannerPage) setActivePage("Scanner Home");
             }}
           >
             🔍 &nbsp; Scam Scanner
@@ -914,14 +1341,12 @@ function App() {
               >
                 💬 &nbsp; Scam SMS
               </button>
-
               <button
                 className={`submenu-item ${activePage === "Scam Email" ? "active" : ""}`}
                 onClick={() => navigateTo("Scam Email")}
               >
                 📧 &nbsp; Scam Email
               </button>
-
               <button
                 className={`submenu-item ${activePage === "Screenshot Scanner" ? "active" : ""}`}
                 onClick={() => navigateTo("Screenshot Scanner")}
@@ -939,13 +1364,6 @@ function App() {
           </button>
 
           <button
-            className={`menu-item ${activePage === "Model Analytics" ? "active" : ""}`}
-            onClick={() => navigateTo("Model Analytics")}
-          >
-            ▥ &nbsp; Model Analytics
-          </button>
-
-          <button
             className={`menu-item ${activePage === "Settings" ? "active" : ""}`}
             onClick={() => navigateTo("Settings")}
           >
@@ -959,7 +1377,6 @@ function App() {
             <h3>Stay Protected</h3>
             <p>Think before you click. Stay safe online.</p>
           </div>
-
           <p className="version">ScamShield Pakistan v1.0</p>
         </div>
       </aside>
@@ -969,23 +1386,91 @@ function App() {
           <div>
             <p className="welcome">WELCOME TO SCAMSHIELD</p>
             <h1>
-              {activePage === "Scanner Home"
-                ? "Scam Scanner"
-                : activePage}
+              {activePage === "Scanner Home" ? "Scam Scanner" : activePage}
             </h1>
           </div>
 
-          <div className="profile">
-            <div className="profile-icon">U</div>
-            <div>
-              <strong>Guest User</strong>
-              <p>Pakistan</p>
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="mode-toggle"
+              onClick={() =>
+                updateSetting("mode", settings.mode === "dark" ? "light" : "dark")
+              }
+              aria-label={
+                settings.mode === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+              title={
+                settings.mode === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+            >
+              {settings.mode === "dark" ? "☀️" : "🌙"}
+            </button>
+
+            <div className="profile">
+              <div className="profile-icon">U</div>
+              <div>
+                <strong>Guest User</strong>
+                <p>Pakistan</p>
+              </div>
             </div>
           </div>
         </header>
 
         {renderPage()}
       </main>
+
+      {deleteTarget && (
+        <div className="modal-overlay" onClick={closeDeleteDialog}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deleteDialogTitle"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-icon">🗑️</div>
+
+            <h3 id="deleteDialogTitle">
+              {deleteTarget.type === "all"
+                ? "Clear all scan history?"
+                : "Delete this scan?"}
+            </h3>
+
+            <p>
+              {deleteTarget.type === "all"
+                ? `This will permanently remove all ${history.length} saved scan${history.length === 1 ? "" : "s"} from this device. This action cannot be undone.`
+                : "This scan will be permanently removed from your history. This action cannot be undone."}
+            </p>
+
+            {itemToDelete && (
+              <div className={`modal-preview tone-${getTone(itemToDelete)}`}>
+                <strong>
+                  {typeIcon(itemToDelete.type || "SMS")} {itemToDelete.result}
+                </strong>
+                <span>{itemToDelete.message}</span>
+              </div>
+            )}
+
+            <div className="modal-actions">
+              <button
+                className="secondary-button"
+                onClick={closeDeleteDialog}
+                autoFocus
+              >
+                Cancel
+              </button>
+              <button className="danger-button" onClick={confirmDelete}>
+                {deleteTarget.type === "all" ? "Yes, Clear All" : "Yes, Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

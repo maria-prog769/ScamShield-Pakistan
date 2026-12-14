@@ -1,3 +1,6 @@
+/* Vite ki default styles hata di gayi hain.
+   Saari styling App.css me hai. */
+
 html,
 body,
 #root {
@@ -7,13 +10,4 @@ body,
   max-width: none;
   min-height: 100vh;
   text-align: left;
-}
-
-body {
-  display: block;
-  min-width: 0;
-}
-
-#root {
-  display: block;
 }
