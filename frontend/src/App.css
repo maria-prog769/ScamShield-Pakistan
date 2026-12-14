@@ -1160,3 +1160,152 @@ button:focus-visible {
     align-items: flex-start;
   }
 }
+
+/* ---------- Nested Scam Scanner Menu ---------- */
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.submenu-arrow {
+  margin-left: auto;
+  color: #8da4b9;
+  font-size: 18px;
+}
+
+.scanner-submenu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 8px 18px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.submenu-item {
+  width: 100%;
+  padding: 10px 12px;
+  color: #a9b8cc;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.submenu-item:hover,
+.submenu-item.active {
+  color: #fff;
+  background: rgba(15, 168, 151, 0.2);
+}
+
+.submenu-disabled {
+  color: #71849c;
+  cursor: default;
+}
+
+.submenu-disabled small {
+  display: block;
+  margin: 4px 0 0 24px;
+  color: #71849c;
+  font-size: 9px;
+}
+
+/* ---------- Scanner Selection Cards ---------- */
+
+.scanner-home {
+  padding: 28px;
+}
+
+.scanner-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 25px;
+}
+
+.scanner-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 220px;
+  padding: 24px;
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  transition: transform 0.2s, border-color 0.2s, background 0.2s;
+}
+
+button.scanner-choice {
+  cursor: pointer;
+}
+
+button.scanner-choice:hover {
+  transform: translateY(-4px);
+  background: var(--teal-tint);
+  border-color: var(--teal);
+}
+
+.scanner-choice-icon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+  font-size: 25px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.scanner-choice strong {
+  margin-bottom: 8px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.scanner-choice p {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.scanner-choice-link {
+  margin-top: auto;
+  padding-top: 18px;
+  color: var(--teal-deep);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.scanner-choice-disabled {
+  grid-column: 1 / -1;
+  min-height: 150px;
+  background: #fbfcfd;
+  border-style: dashed;
+  cursor: default;
+}
+
+.scanner-coming {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (max-width: 700px) {
+  .scanner-choice-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .scanner-choice-disabled {
+    grid-column: auto;
+  }
+}

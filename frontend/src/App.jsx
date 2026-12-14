@@ -9,7 +9,6 @@ function getTone(item) {
   ) return "danger";
 
   if (item.risk_level === "Medium") return "warning";
-
   return "safe";
 }
 
@@ -21,6 +20,7 @@ function toPercent(value) {
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+  const [scannerExpanded, setScannerExpanded] = useState(false);
 
   const [message, setMessage] = useState("");
   const [result, setResult] = useState(null);
@@ -40,15 +40,6 @@ function App() {
     }
   });
 
-  const menuItems = [
-    "Dashboard",
-    "Scam Scanner",
-    "Email Scanner",
-    "Scan History",
-    "Model Analytics",
-    "Settings"
-  ];
-
   const totalScans = history.length;
 
   const scamCount = history.filter(
@@ -66,6 +57,17 @@ function App() {
       item.result === "Likely Legitimate" ||
       item.result === "Likely Safe"
   ).length;
+
+  function navigateTo(page) {
+    setActivePage(page);
+    if (
+      page === "Scanner Home" ||
+      page === "Scam SMS" ||
+      page === "Scam Email"
+    ) {
+      setScannerExpanded(true);
+    }
+  }
 
   function saveHistory(record) {
     setHistory((previousHistory) => {
@@ -98,9 +100,7 @@ function App() {
     try {
       const response = await fetch("http://127.0.0.1:5000/api/scan", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: message.trim() })
       });
 
@@ -114,7 +114,8 @@ function App() {
 
       saveHistory({
         ...data,
-        type: "SMS / Message",
+        type: "SMS",
+        message: data.message || message.trim(),
         id: Date.now(),
         date: new Date().toLocaleString()
       });
@@ -144,9 +145,7 @@ function App() {
         "http://127.0.0.1:5000/api/scan-email",
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: emailText.trim() })
         }
       );
@@ -161,8 +160,8 @@ function App() {
 
       saveHistory({
         ...data,
-        message: data.email || emailText.trim(),
         type: "Email",
+        message: data.email || emailText.trim(),
         id: Date.now(),
         date: new Date().toLocaleString()
       });
@@ -196,7 +195,7 @@ function App() {
             </p>
             <button
               className="primary-button"
-              onClick={() => setActivePage("Scam Scanner")}
+              onClick={() => navigateTo("Scanner Home")}
             >
               Start Scanning →
             </button>
@@ -236,25 +235,16 @@ function App() {
             <p>Choose what you want to do.</p>
 
             <div className="action-list">
-              <button onClick={() => setActivePage("Scam Scanner")}>
+              <button onClick={() => navigateTo("Scanner Home")}>
                 <span>🔍</span>
                 <div>
-                  <strong>Scan a Message</strong>
-                  <p>Check suspicious SMS and WhatsApp text</p>
+                  <strong>Open Scam Scanner</strong>
+                  <p>Choose SMS or Email scanning</p>
                 </div>
                 <b>→</b>
               </button>
 
-              <button onClick={() => setActivePage("Email Scanner")}>
-                <span>📧</span>
-                <div>
-                  <strong>Scan an Email</strong>
-                  <p>Check suspicious email content</p>
-                </div>
-                <b>→</b>
-              </button>
-
-              <button onClick={() => setActivePage("Scan History")}>
+              <button onClick={() => navigateTo("Scan History")}>
                 <span>📋</span>
                 <div>
                   <strong>View Scan History</strong>
@@ -263,7 +253,7 @@ function App() {
                 <b>→</b>
               </button>
 
-              <button onClick={() => setActivePage("Model Analytics")}>
+              <button onClick={() => navigateTo("Model Analytics")}>
                 <span>📊</span>
                 <div>
                   <strong>Model Analytics</strong>
@@ -288,13 +278,128 @@ function App() {
     );
   }
 
-  function renderScanner() {
+  function renderScannerHome() {
     return (
-      <section className="content-card scanner-card">
+      <section className="content-card scanner-home">
         <div className="scanner-head">
           <div className="scanner-head-icon">🔍</div>
           <div>
-            <h2>AI Scam Scanner</h2>
+            <h2>Scam Scanner</h2>
+            <p>
+              Select the type of content you want ScamShield to analyze.
+            </p>
+          </div>
+        </div>
+
+        <div className="scanner-choice-grid">
+          <button
+            className="scanner-choice"
+            onClick={() => navigateTo("Scam SMS")}
+          >
+            <span className="scanner-choice-icon">💬</span>
+            <strong>Scam SMS</strong>
+            <p>Analyze SMS and WhatsApp messages for potential scams.</p>
+            <span className="scanner-choice-link">Scan a message →</span>
+          </button>
+
+          <button
+            className="scanner-choice"
+            onClick={() => navigateTo("Scam Email")}
+          >
+            <span className="scanner-choice-icon">📧</span>
+            <strong>Scam Email</strong>
+            <p>Analyze email content for potential phishing attempts.</p>
+            <span className="scanner-choice-link">Scan an email →</span>
+          </button>
+
+          <div className="scanner-choice scanner-choice-disabled">
+            <span className="scanner-choice-icon">🖼️</span>
+            <strong>Screenshot Scanner</strong>
+            <p>Upload screenshots and extract their text for analysis.</p>
+            <span className="scanner-coming">Coming next</span>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  function renderResult(data, isEmail = false) {
+    if (!data) return null;
+
+    return (
+      <div className={`scan-result tone-${getTone(data)}`}>
+        <div className="result-top">
+          <div>
+            <span className="result-kicker">Analysis Result</span>
+            <h2 className={
+              data.prediction === 1 ? "scam-result" : "legitimate-result"
+            }>
+              {data.result}
+            </h2>
+          </div>
+          <span className="risk-badge">{data.risk_level} Risk</span>
+        </div>
+
+        <div className="score-grid">
+          <div className="score-item">
+            <div className="score-row">
+              <span>Phishing Score</span>
+              <strong>{data.phishing_score}%</strong>
+            </div>
+            <div className="bar">
+              <div
+                className="bar-fill"
+                style={{ width: `${toPercent(data.phishing_score)}%` }}
+              />
+            </div>
+          </div>
+
+          {!isEmail && data.model_score !== undefined && (
+            <div className="score-item">
+              <div className="score-row">
+                <span>Model Score</span>
+                <strong>{data.model_score}%</strong>
+              </div>
+              <div className="bar">
+                <div
+                  className="bar-fill"
+                  style={{ width: `${toPercent(data.model_score)}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="message-box">
+          <span>Analyzed {isEmail ? "email" : "message"}</span>
+          <p>{isEmail ? data.email : data.message}</p>
+        </div>
+
+        {isEmail && (
+          <p className="result-warning">
+            ⚠️ This email model was trained using an international
+            English-language dataset. Pakistani-specific email coverage
+            has not yet been established.
+          </p>
+        )}
+
+        {!isEmail && (
+          <p className="result-warning">
+            ⚠️ AI predictions can be incorrect. Do not rely on this result
+            alone when deciding whether a message is safe.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function renderSmsScanner() {
+    return (
+      <section className="content-card scanner-card">
+        <div className="scanner-head">
+          <div className="scanner-head-icon">💬</div>
+          <div>
+            <h2>Scam SMS Scanner</h2>
             <p>
               Analyze suspicious SMS messages and WhatsApp text
               using our Pakistan-focused message detection model.
@@ -303,7 +408,6 @@ function App() {
         </div>
 
         <label htmlFor="messageInput">Enter your message</label>
-
         <div className="textarea-wrap">
           <textarea
             id="messageInput"
@@ -323,7 +427,6 @@ function App() {
           >
             {loading ? "Analyzing..." : "🔍 Analyze Message"}
           </button>
-
           <button
             className="secondary-button"
             onClick={() => {
@@ -337,60 +440,7 @@ function App() {
         </div>
 
         {error && <div className="error-message">{error}</div>}
-
-        {result && (
-          <div className={`scan-result tone-${getTone(result)}`}>
-            <div className="result-top">
-              <div>
-                <span className="result-kicker">Analysis Result</span>
-                <h2 className={
-                  result.prediction === 1 ? "scam-result" : "legitimate-result"
-                }>
-                  {result.result}
-                </h2>
-              </div>
-              <span className="risk-badge">{result.risk_level} Risk</span>
-            </div>
-
-            <div className="score-grid">
-              <div className="score-item">
-                <div className="score-row">
-                  <span>Phishing Score</span>
-                  <strong>{result.phishing_score}%</strong>
-                </div>
-                <div className="bar">
-                  <div
-                    className="bar-fill"
-                    style={{ width: `${toPercent(result.phishing_score)}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="score-item">
-                <div className="score-row">
-                  <span>Model Score</span>
-                  <strong>{result.model_score}%</strong>
-                </div>
-                <div className="bar">
-                  <div
-                    className="bar-fill"
-                    style={{ width: `${toPercent(result.model_score)}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="message-box">
-              <span>Analyzed message</span>
-              <p>{result.message}</p>
-            </div>
-
-            <p className="result-warning">
-              ⚠️ AI predictions can be incorrect. Do not rely on this
-              result alone when deciding whether a message is safe.
-            </p>
-          </div>
-        )}
+        {renderResult(result)}
       </section>
     );
   }
@@ -401,16 +451,14 @@ function App() {
         <div className="scanner-head">
           <div className="scanner-head-icon">📧</div>
           <div>
-            <h2>AI Email Phishing Scanner</h2>
+            <h2>Scam Email Scanner</h2>
             <p>
-              Paste the content of an email to check whether it
-              contains potential phishing patterns.
+              Analyze email content for potential phishing patterns.
             </p>
           </div>
         </div>
 
         <label htmlFor="emailInput">Enter email content</label>
-
         <div className="textarea-wrap">
           <textarea
             id="emailInput"
@@ -432,7 +480,6 @@ function App() {
           >
             {emailLoading ? "Analyzing..." : "📧 Analyze Email"}
           </button>
-
           <button
             className="secondary-button"
             onClick={() => {
@@ -448,55 +495,7 @@ function App() {
         {emailError && (
           <div className="error-message">{emailError}</div>
         )}
-
-        {emailResult && (
-          <div className={`scan-result tone-${getTone(emailResult)}`}>
-            <div className="result-top">
-              <div>
-                <span className="result-kicker">Email Analysis Result</span>
-                <h2 className={
-                  emailResult.prediction === 1
-                    ? "scam-result"
-                    : "legitimate-result"
-                }>
-                  {emailResult.result}
-                </h2>
-              </div>
-
-              <span className="risk-badge">
-                {emailResult.risk_level} Risk
-              </span>
-            </div>
-
-            <div className="score-grid">
-              <div className="score-item">
-                <div className="score-row">
-                  <span>Phishing Score</span>
-                  <strong>{emailResult.phishing_score}%</strong>
-                </div>
-                <div className="bar">
-                  <div
-                    className="bar-fill"
-                    style={{
-                      width: `${toPercent(emailResult.phishing_score)}%`
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="message-box">
-              <span>Analyzed email</span>
-              <p>{emailResult.email}</p>
-            </div>
-
-            <p className="result-warning">
-              ⚠️ This email model was trained using an international
-              English-language dataset. Pakistani-specific email coverage
-              has not yet been established. AI predictions can be incorrect.
-            </p>
-          </div>
-        )}
+        {renderResult(emailResult, true)}
       </section>
     );
   }
@@ -509,7 +508,6 @@ function App() {
             <h2>Scan History</h2>
             <p>Your previously analyzed messages and emails.</p>
           </div>
-
           {history.length > 0 && (
             <button className="secondary-button" onClick={clearHistory}>
               Clear History
@@ -530,12 +528,11 @@ function App() {
               >
                 <div className="history-top">
                   <div>
-                    <span>{item.type || "SMS / Message"}</span>
+                    <span>{item.type || "SMS"}</span>
                     <h3>{item.result}</h3>
                   </div>
                   <small>{item.date}</small>
                 </div>
-
                 <p className="history-message">{item.message}</p>
                 <span className="history-risk">
                   Risk: {item.risk_level}
@@ -552,16 +549,14 @@ function App() {
     switch (activePage) {
       case "Dashboard":
         return renderDashboard();
-
-      case "Scam Scanner":
-        return renderScanner();
-
-      case "Email Scanner":
+      case "Scanner Home":
+        return renderScannerHome();
+      case "Scam SMS":
+        return renderSmsScanner();
+      case "Scam Email":
         return renderEmailScanner();
-
       case "Scan History":
         return renderHistory();
-
       default:
         return (
           <section className="content-card coming-soon">
@@ -573,7 +568,7 @@ function App() {
             </p>
             <button
               className="primary-button"
-              onClick={() => setActivePage("Dashboard")}
+              onClick={() => navigateTo("Dashboard")}
             >
               Back to Dashboard
             </button>
@@ -581,6 +576,12 @@ function App() {
         );
     }
   }
+
+  const scannerPage = [
+    "Scanner Home",
+    "Scam SMS",
+    "Scam Email"
+  ].includes(activePage);
 
   return (
     <div className="app">
@@ -596,15 +597,73 @@ function App() {
         <p className="menu-heading">MAIN MENU</p>
 
         <nav>
-          {menuItems.map((item) => (
-            <button
-              key={item}
-              className={`menu-item ${activePage === item ? "active" : ""}`}
-              onClick={() => setActivePage(item)}
-            >
-              {item}
-            </button>
-          ))}
+          <button
+            className={`menu-item ${activePage === "Dashboard" ? "active" : ""}`}
+            onClick={() => navigateTo("Dashboard")}
+          >
+            ◫ &nbsp; Dashboard
+          </button>
+
+          <button
+            className={`menu-item ${scannerPage ? "active" : ""}`}
+            onClick={() => {
+              setScannerExpanded(!scannerExpanded);
+              if (!scannerPage) setActivePage("Scanner Home");
+            }}
+          >
+            🔍 &nbsp; Scam Scanner
+            <span className="submenu-arrow">
+              {scannerExpanded ? "⌄" : "›"}
+            </span>
+          </button>
+
+          {scannerExpanded && (
+            <div className="scanner-submenu">
+              <button
+                className={`submenu-item ${activePage === "Scam SMS" ? "active" : ""}`}
+                onClick={() => navigateTo("Scam SMS")}
+              >
+                💬 &nbsp; Scam SMS
+              </button>
+
+              <button
+                className={`submenu-item ${activePage === "Scam Email" ? "active" : ""}`}
+                onClick={() => navigateTo("Scam Email")}
+              >
+                📧 &nbsp; Scam Email
+              </button>
+
+              <button
+                className="submenu-item submenu-disabled"
+                onClick={() => navigateTo("Scanner Home")}
+                title="Screenshot scanning will be added next"
+              >
+                🖼️ &nbsp; Screenshot Scanner
+                <small>Coming soon</small>
+              </button>
+            </div>
+          )}
+
+          <button
+            className={`menu-item ${activePage === "Scan History" ? "active" : ""}`}
+            onClick={() => navigateTo("Scan History")}
+          >
+            ▤ &nbsp; Scan History
+          </button>
+
+          <button
+            className={`menu-item ${activePage === "Model Analytics" ? "active" : ""}`}
+            onClick={() => navigateTo("Model Analytics")}
+          >
+            ▥ &nbsp; Model Analytics
+          </button>
+
+          <button
+            className={`menu-item ${activePage === "Settings" ? "active" : ""}`}
+            onClick={() => navigateTo("Settings")}
+          >
+            ⚙ &nbsp; Settings
+          </button>
         </nav>
 
         <div className="sidebar-bottom">
@@ -621,7 +680,9 @@ function App() {
         <header className="topbar">
           <div>
             <p className="welcome">WELCOME TO SCAMSHIELD</p>
-            <h1>{activePage}</h1>
+            <h1>
+              {activePage === "Scanner Home" ? "Scam Scanner" : activePage}
+            </h1>
           </div>
 
           <div className="profile">
