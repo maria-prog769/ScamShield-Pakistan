@@ -2593,3 +2593,31 @@ button.scanner-choice:hover {
     animation-iteration-count: 1 !important;
   }
 }
+
+.sms-language-selector {
+  margin: 20px 0;
+}
+
+.sms-language-selector label {
+  display: block;
+  margin-bottom: 9px;
+  font-weight: 600;
+}
+
+.sms-language-selector select {
+  width: 100%;
+  max-width: 450px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 10px;
+  background: var(--surface, #ffffff);
+  color: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.sms-language-selector p {
+  margin-top: 8px;
+  font-size: 13px;
+  opacity: 0.75;
+}

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import "./App.css";
 
@@ -37,7 +38,6 @@ function loadSettings() {
     const saved = JSON.parse(localStorage.getItem("scamShieldSettings") || "{}");
     const merged = { ...defaultSettings, ...saved };
 
-    // Migrate settings saved by the older single-theme version
     if (saved.theme && !saved.mode) {
       if (saved.theme === "midnight") {
         merged.mode = "dark";
@@ -63,7 +63,7 @@ function loadSettings() {
   }
 }
 
-/* ---------- Presentation helpers (UI only) ---------- */
+/* ---------- Presentation helpers ---------- */
 
 function getTone(item) {
   if (
@@ -115,21 +115,30 @@ function App() {
   const activeTheme =
     settings.mode === "dark" ? settings.darkTheme : settings.lightTheme;
 
+  /* ---------- SMS scanner state ---------- */
+
   const [message, setMessage] = useState("");
+  const [smsLanguage, setSmsLanguage] = useState("pakistan");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  /* ---------- Email scanner state ---------- */
 
   const [emailText, setEmailText] = useState("");
   const [emailResult, setEmailResult] = useState(null);
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
 
+  /* ---------- Screenshot scanner state ---------- */
+
   const [screenshotFile, setScreenshotFile] = useState(null);
   const [screenshotPreview, setScreenshotPreview] = useState("");
   const [screenshotResult, setScreenshotResult] = useState(null);
   const [screenshotLoading, setScreenshotLoading] = useState(false);
   const [screenshotError, setScreenshotError] = useState("");
+
+  /* ---------- History state ---------- */
 
   const [history, setHistory] = useState(() => {
     try {
@@ -192,6 +201,8 @@ function App() {
     });
   }
 
+  /* ---------- SMS scanning ---------- */
+
   async function scanMessage() {
     if (!message.trim()) {
       setError("Please enter a message before scanning.");
@@ -204,7 +215,12 @@ function App() {
     setResult(null);
 
     try {
-      const response = await fetch("http://127.0.0.1:5000/api/scan", {
+      const endpoint =
+        smsLanguage === "english"
+          ? "http://127.0.0.1:5000/api/scan-english-sms"
+          : "http://127.0.0.1:5000/api/scan";
+
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: message.trim() })
@@ -221,6 +237,7 @@ function App() {
       saveHistory({
         ...data,
         type: "SMS",
+        language: smsLanguage,
         message: data.message || message.trim(),
         id: Date.now(),
         date: new Date().toLocaleString()
@@ -234,6 +251,8 @@ function App() {
       setLoading(false);
     }
   }
+
+  /* ---------- Email scanning ---------- */
 
   async function scanEmail() {
     if (!emailText.trim()) {
@@ -280,6 +299,8 @@ function App() {
       setEmailLoading(false);
     }
   }
+
+  /* ---------- Screenshot scanning ---------- */
 
   function selectScreenshot(event) {
     const file = event.target.files?.[0];
@@ -383,7 +404,7 @@ function App() {
     if (input) input.value = "";
   }
 
-  /* ---------- History deletion (dialog based) ---------- */
+  /* ---------- History deletion ---------- */
 
   function requestDeleteAll() {
     setDeleteTarget({ type: "all" });
@@ -435,7 +456,7 @@ function App() {
       ? history.find((item) => item.id === deleteTarget.id)
       : null;
 
-  /* ---------- Pages ---------- */
+  /* ---------- Dashboard ---------- */
 
   function renderDashboard() {
     return (
@@ -530,6 +551,8 @@ function App() {
     );
   }
 
+  /* ---------- Scanner home ---------- */
+
   function renderScannerHome() {
     return (
       <section className="content-card scanner-home">
@@ -578,6 +601,8 @@ function App() {
     );
   }
 
+  /* ---------- Result display ---------- */
+
   function renderResult(data, isEmail = false, isScreenshot = false) {
     if (!data) return null;
 
@@ -595,53 +620,122 @@ function App() {
           <span className="risk-badge">{data.risk_level} Risk</span>
         </div>
 
-        <div className="score-grid">
-          <div className="score-item">
-            <div className="score-row">
-              <span>Phishing Score</span>
-              <strong>{data.phishing_score}%</strong>
-            </div>
-            <div className="bar">
-              <div
-                className="bar-fill"
-                style={{ width: `${toPercent(data.phishing_score)}%` }}
-              />
-            </div>
-          </div>
-
-          {!isEmail && data.model_score !== undefined && (
-            <div className="score-item">
-              <div className="score-row">
-                <span>Model Score</span>
-                <strong>{data.model_score}%</strong>
-              </div>
-              <div className="bar">
-                <div
-                  className="bar-fill"
-                  style={{ width: `${toPercent(data.model_score)}%` }}
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
         {isScreenshot ? (
           <>
+            <div className="score-grid screenshot-model-grid">
+              <div className="score-item">
+                <div className="score-row">
+                  <span>SMS Detection Model</span>
+                  <strong>{data.sms_analysis?.result || "Unavailable"}</strong>
+                </div>
+                <div className="score-row">
+                  <span>Phishing Score</span>
+                  <strong>
+                    {data.sms_analysis?.phishing_score !== undefined
+                      ? `${data.sms_analysis.phishing_score}%`
+                      : "N/A"}
+                  </strong>
+                </div>
+                <div className="bar">
+                  <div
+                    className="bar-fill"
+                    style={{
+                      width: `${toPercent(data.sms_analysis?.phishing_score)}%`
+                    }}
+                  />
+                </div>
+                <p className="result-warning">
+                  Risk: {data.sms_analysis?.risk_level || "Unavailable"}
+                </p>
+              </div>
+
+              <div className="score-item">
+                <div className="score-row">
+                  <span>Email Detection Model</span>
+                  <strong>{data.email_analysis?.result || "Unavailable"}</strong>
+                </div>
+                <div className="score-row">
+                  <span>Phishing Score</span>
+                  <strong>
+                    {data.email_analysis?.phishing_score !== undefined
+                      ? `${data.email_analysis.phishing_score}%`
+                      : "N/A"}
+                  </strong>
+                </div>
+                <div className="bar">
+                  <div
+                    className="bar-fill"
+                    style={{
+                      width: `${toPercent(data.email_analysis?.phishing_score)}%`
+                    }}
+                  />
+                </div>
+                <p className="result-warning">
+                  Risk: {data.email_analysis?.risk_level || "Unavailable"}
+                </p>
+              </div>
+            </div>
+
+            {data.explanation && (
+              <p className="result-warning">{data.explanation}</p>
+            )}
+
             <div className="message-box">
               <span>Extracted Text (OCR)</span>
               <p className="extracted-text">{data.extracted_text}</p>
             </div>
+
             <p className="result-warning">
-              ⚠️ Text was extracted using OCR and analyzed by the existing
-              SMS model. OCR errors and unsupported language patterns may
-              affect the result. This is not a separately trained image model.
+              ⚠️ OCR extracts text from the screenshot; it is not an image
+              classification model. The SMS model is Pakistan-focused, while
+              the Email model was trained on an English-language dataset.
+              Urdu predictions from the Email model may be unreliable.
+              A low-risk result does not guarantee that content is safe.
             </p>
           </>
         ) : (
-          <div className="message-box">
-            <span>Analyzed {isEmail ? "email" : "message"}</span>
-            <p>{isEmail ? data.email : data.message}</p>
-          </div>
+          <>
+            {!isEmail && data.model_used && (
+              <p className="result-warning">
+                Model Used: {data.model_used}
+              </p>
+            )}
+
+            <div className="score-grid">
+              <div className="score-item">
+                <div className="score-row">
+                  <span>Phishing Score</span>
+                  <strong>{data.phishing_score}%</strong>
+                </div>
+                <div className="bar">
+                  <div
+                    className="bar-fill"
+                    style={{ width: `${toPercent(data.phishing_score)}%` }}
+                  />
+                </div>
+              </div>
+
+              {!isEmail && data.model_score !== undefined && (
+                <div className="score-item">
+                  <div className="score-row">
+                    <span>Model Score</span>
+                    <strong>{data.model_score}%</strong>
+                  </div>
+                  <div className="bar">
+                    <div
+                      className="bar-fill"
+                      style={{ width: `${toPercent(data.model_score)}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="message-box">
+              <span>Analyzed {isEmail ? "email" : "message"}</span>
+              <p>{isEmail ? data.email : data.message}</p>
+            </div>
+          </>
         )}
 
         {isEmail && (
@@ -662,6 +756,8 @@ function App() {
     );
   }
 
+  /* ---------- SMS scanner ---------- */
+
   function renderSmsScanner() {
     return (
       <section className="content-card scanner-card">
@@ -671,18 +767,53 @@ function App() {
             <h2>Scam SMS Scanner</h2>
             <p>
               Analyze suspicious SMS messages and WhatsApp text
-              using our Pakistan-focused message detection model.
+              using the appropriate message detection model.
             </p>
           </div>
         </div>
 
+        <div className="sms-language-selector">
+          <label htmlFor="smsLanguage">
+            Select Message Language / Model
+          </label>
+
+          <select
+            id="smsLanguage"
+            value={smsLanguage}
+            onChange={(e) => {
+              setSmsLanguage(e.target.value);
+              setResult(null);
+              setError("");
+            }}
+          >
+            <option value="pakistan">
+              Pakistan SMS (Urdu / Roman Urdu)
+            </option>
+
+            <option value="english">
+              English SMS (UCI Dataset)
+            </option>
+          </select>
+
+          <p>
+            {smsLanguage === "pakistan"
+              ? "Using the Pakistan-focused SMS detection model."
+              : "Using the English SMS model trained on the UCI SMS Spam Collection."}
+          </p>
+        </div>
+
         <label htmlFor="messageInput">Enter your message</label>
+
         <div className="textarea-wrap">
           <textarea
             id="messageInput"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Example: Mubarak ho! Apka BISP mein 50000 ka inaam nikla hai..."
+            placeholder={
+              smsLanguage === "pakistan"
+                ? "Example: Mubarak ho! Apka BISP mein 50000 ka inaam nikla hai..."
+                : "Example: Congratulations! You have won a free prize. Call now to claim."
+            }
             rows={7}
           />
           <span className="char-count">{message.length} characters</span>
@@ -696,6 +827,7 @@ function App() {
           >
             {loading ? "Analyzing..." : "🔍 Analyze Message"}
           </button>
+
           <button
             className="secondary-button"
             onClick={() => {
@@ -709,10 +841,13 @@ function App() {
         </div>
 
         {error && <div className="error-message">{error}</div>}
+
         {renderResult(result)}
       </section>
     );
   }
+
+  /* ---------- Email scanner ---------- */
 
   function renderEmailScanner() {
     return (
@@ -728,6 +863,7 @@ function App() {
         </div>
 
         <label htmlFor="emailInput">Enter email content</label>
+
         <div className="textarea-wrap">
           <textarea
             id="emailInput"
@@ -747,6 +883,7 @@ function App() {
           >
             {emailLoading ? "Analyzing..." : "📧 Analyze Email"}
           </button>
+
           <button
             className="secondary-button"
             onClick={() => {
@@ -760,10 +897,13 @@ function App() {
         </div>
 
         {emailError && <div className="error-message">{emailError}</div>}
+
         {renderResult(emailResult, true)}
       </section>
     );
   }
+
+  /* ---------- Screenshot scanner ---------- */
 
   function renderScreenshotScanner() {
     return (
@@ -785,9 +925,11 @@ function App() {
           <p>
             Select an image from your device for text extraction and analysis.
           </p>
+
           <label htmlFor="screenshotInput" className="upload-button">
             Choose Image
           </label>
+
           <input
             id="screenshotInput"
             type="file"
@@ -795,6 +937,7 @@ function App() {
             onChange={selectScreenshot}
             hidden
           />
+
           <span className="upload-formats">
             PNG, JPG, JPEG, WEBP, BMP, TIFF · Maximum 10 MB
           </span>
@@ -807,6 +950,7 @@ function App() {
                 <h3>Selected Screenshot</h3>
                 <p>{screenshotFile.name}</p>
               </div>
+
               <button
                 className="secondary-button"
                 onClick={clearScreenshot}
@@ -845,6 +989,7 @@ function App() {
                   ? "Extracting Text & Analyzing..."
                   : "🔍 Scan Screenshot"}
               </button>
+
               <button
                 className="secondary-button"
                 onClick={clearScreenshot}
@@ -874,19 +1019,23 @@ function App() {
 
         <div className="screenshot-information">
           <h3>How Screenshot Scanning Works</h3>
+
           <div className="screenshot-info-grid">
             <div>
               <strong>01. Upload</strong>
               <p>Select a screenshot from your device.</p>
             </div>
+
             <div>
               <strong>02. OCR Extraction</strong>
               <p>Tesseract extracts readable English and Urdu text.</p>
             </div>
+
             <div>
               <strong>03. AI Analysis</strong>
-              <p>The extracted text is analyzed by the existing SMS model.</p>
+              <p>The extracted text is analyzed by both SMS and Email detection models.</p>
             </div>
+
             <div>
               <strong>04. Results</strong>
               <p>Review the prediction, risk level and extracted text.</p>
@@ -896,6 +1045,8 @@ function App() {
       </section>
     );
   }
+
+  /* ---------- Scan history ---------- */
 
   function renderHistory() {
     const filters = ["All", "SMS", "Email", "Screenshot"];
@@ -917,8 +1068,12 @@ function App() {
             <h2>Scan History</h2>
             <p>Your previously analyzed messages, emails and screenshots.</p>
           </div>
+
           {history.length > 0 && (
-            <button className="danger-outline-button" onClick={requestDeleteAll}>
+            <button
+              className="danger-outline-button"
+              onClick={requestDeleteAll}
+            >
               🗑️ Clear All
             </button>
           )}
@@ -945,6 +1100,7 @@ function App() {
             <div className="history-empty-icon">📭</div>
             <strong>No scan history yet</strong>
             <p>Analyze your first message, email or screenshot!</p>
+
             <button
               className="primary-button"
               onClick={() => navigateTo("Scanner Home")}
@@ -978,6 +1134,7 @@ function App() {
 
                     <div className="history-side">
                       <small>{item.date}</small>
+
                       <button
                         type="button"
                         className="history-delete"
@@ -996,9 +1153,16 @@ function App() {
                     <span className="history-risk">
                       Risk: {item.risk_level}
                     </span>
+
                     {item.phishing_score !== undefined && (
                       <span className="history-risk">
                         Phishing score: {item.phishing_score}%
+                      </span>
+                    )}
+
+                    {item.language && (
+                      <span className="history-risk">
+                        Model: {item.language === "english" ? "English SMS" : "Pakistan SMS"}
                       </span>
                     )}
                   </div>
@@ -1010,6 +1174,8 @@ function App() {
       </section>
     );
   }
+
+  /* ---------- Settings ---------- */
 
   function renderSettings() {
     const themeList = settings.mode === "dark" ? darkThemes : lightThemes;
@@ -1110,6 +1276,7 @@ function App() {
                     <span />
                   </div>
                 </div>
+
                 <div className="theme-card-bottom">
                   <span
                     className="theme-color-dot"
@@ -1249,6 +1416,8 @@ function App() {
     );
   }
 
+  /* ---------- Page routing ---------- */
+
   function renderPage() {
     switch (activePage) {
       case "Dashboard":
@@ -1291,6 +1460,8 @@ function App() {
     "Scam Email",
     "Screenshot Scanner"
   ].includes(activePage);
+
+  /* ---------- Main layout ---------- */
 
   return (
     <div
@@ -1341,12 +1512,14 @@ function App() {
               >
                 💬 &nbsp; Scam SMS
               </button>
+
               <button
                 className={`submenu-item ${activePage === "Scam Email" ? "active" : ""}`}
                 onClick={() => navigateTo("Scam Email")}
               >
                 📧 &nbsp; Scam Email
               </button>
+
               <button
                 className={`submenu-item ${activePage === "Screenshot Scanner" ? "active" : ""}`}
                 onClick={() => navigateTo("Screenshot Scanner")}
@@ -1464,6 +1637,7 @@ function App() {
               >
                 Cancel
               </button>
+
               <button className="danger-button" onClick={confirmDelete}>
                 {deleteTarget.type === "all" ? "Yes, Clear All" : "Yes, Delete"}
               </button>
