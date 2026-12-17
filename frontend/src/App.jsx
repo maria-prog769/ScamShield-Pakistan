@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import "./App.css";
 
@@ -143,7 +142,7 @@ function App() {
   /* ---------- SMS scanner state ---------- */
 
   const [message, setMessage] = useState("");
-  const [smsLanguage, setSmsLanguage] = useState("pakistan");
+  const [smsLanguage, setSmsLanguage] = useState("urdu");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -561,8 +560,7 @@ function App() {
     const input = document.getElementById("pdfInput");
     if (input) input.value = "";
   }
-
-  /* ---------- History deletion ---------- */
+    /* ---------- History deletion ---------- */
 
   function requestDeleteAll() {
     setDeleteTarget({ type: "all" });
@@ -828,9 +826,16 @@ function App() {
             onClick={() => navigateTo("PDF Scanner")}
           >
             <span className="scanner-choice-icon">📄</span>
+
             <strong>PDF Scanner</strong>
-            <p>Upload a PDF document and analyze its extracted text for suspicious content.</p>
-            <span className="scanner-choice-link">Scan a PDF →</span>
+
+            <p>
+              Upload a PDF document and analyze its extracted text for suspicious content.
+            </p>
+
+            <span className="scanner-choice-link">
+              Scan a PDF →
+            </span>
           </button>
         </div>
       </section>
@@ -956,7 +961,9 @@ function App() {
             )}
 
             <div className="message-box">
-              <span>{isPdf ? "Extracted PDF Text" : "Extracted Text (OCR)"}</span>
+              <span>
+                {isPdf ? "Extracted PDF Text" : "Extracted Text (OCR)"}
+              </span>
 
               <p className="extracted-text">
                 {data.extracted_text || "No readable text was extracted."}
@@ -998,64 +1005,27 @@ function App() {
                     }}
                   />
                 </div>
+
+                <div className="score-row">
+                  <span>Model Score</span>
+                  <strong>
+                    {data.model_score}%
+                  </strong>
+                </div>
               </div>
-
-              {!isEmail &&
-                data.model_score !== undefined && (
-                  <div className="score-item">
-                    <div className="score-row">
-                      <span>Model Score</span>
-
-                      <strong>
-                        {data.model_score}%
-                      </strong>
-                    </div>
-
-                    <div className="bar">
-                      <div
-                        className="bar-fill"
-                        style={{
-                          width: `${toPercent(
-                            data.model_score
-                          )}%`
-                        }}
-                      />
-                    </div>
-                  </div>
-                )}
             </div>
 
-            <div className="message-box">
-              <span>
-                Analyzed {isEmail ? "email" : "message"}
-              </span>
-
-              <p>
-                {isEmail ? data.email : data.message}
+            {data.explanation && (
+              <p className="result-warning">
+                {data.explanation}
               </p>
-            </div>
+            )}
           </>
-        )}
-
-        {isEmail && (
-          <p className="result-warning">
-            ⚠️ This email model was trained using an international
-            English-language dataset. Pakistani-specific email
-            coverage has not yet been established.
-          </p>
-        )}
-
-        {!isEmail && !isScreenshot && (
-          <p className="result-warning">
-            ⚠️ AI predictions can be incorrect. Do not rely on this
-            result alone when deciding whether a message is safe.
-          </p>
         )}
       </div>
     );
   }
-
-  /* ---------- SMS scanner ---------- */
+    /* ---------- SMS scanner ---------- */
 
   function renderSmsScanner() {
     return (
@@ -1075,7 +1045,7 @@ function App() {
 
         <div className="sms-language-selector">
           <label htmlFor="smsLanguage">
-            Select Message Language / Model
+            Select Message Language
           </label>
 
           <select
@@ -1087,18 +1057,16 @@ function App() {
               setError("");
             }}
           >
-            <option value="pakistan">
-              Pakistan SMS (Urdu / Roman Urdu)
-            </option>
-
-            <option value="english">
-              English SMS (UCI Dataset)
-            </option>
+            <option value="urdu">Urdu</option>
+            <option value="roman_urdu">Roman Urdu</option>
+            <option value="english">English</option>
           </select>
 
           <p>
-            {smsLanguage === "pakistan"
-              ? "Using the Pakistan-focused SMS detection model. Urdu-script performance depends on its training data."
+            {smsLanguage === "urdu"
+              ? "Using the Pakistan SMS detection model for Urdu messages."
+              : smsLanguage === "roman_urdu"
+              ? "Using the Pakistan SMS detection model for Roman Urdu messages."
               : "Using the English SMS model trained on the UCI SMS Spam Collection."}
           </p>
         </div>
@@ -1113,7 +1081,9 @@ function App() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder={
-              smsLanguage === "pakistan"
+              smsLanguage === "urdu"
+                ? "مثال: مبارک ہو! آپ نے انعام جیت لیا ہے..."
+                : smsLanguage === "roman_urdu"
                 ? "Example: Mubarak ho! Apka BISP mein 50000 ka inaam nikla hai..."
                 : "Example: Congratulations! You have won a free prize. Call now to claim."
             }
@@ -1456,12 +1426,16 @@ function App() {
           </div>
         )}
 
-        {pdfError && <div className="error-message">{pdfError}</div>}
+        {pdfError && (
+          <div className="error-message">
+            {pdfError}
+          </div>
+        )}
 
         {pdfLoading && (
           <div className="screenshot-loading">
             <div className="loading-spinner" />
-            <p>Extracting PDF text and analyzing it. Please wait...</p>
+            <p>Extracting PDF text and analyzing the document. Please wait...</p>
           </div>
         )}
 
@@ -1472,31 +1446,26 @@ function App() {
           <div className="screenshot-info-grid">
             <div>
               <strong>01. Upload</strong>
-              <p>Select a PDF document (maximum 10 MB).</p>
+              <p>Select a PDF document from your device.</p>
             </div>
             <div>
               <strong>02. Text Extraction</strong>
-              <p>Embedded text is extracted; scanned pages use OCR.</p>
+              <p>Embedded text is extracted, and OCR is used for scanned pages.</p>
             </div>
             <div>
               <strong>03. AI Analysis</strong>
-              <p>Both Pakistan SMS and English SMS models analyze the extracted text.</p>
+              <p>Both Pakistan SMS and English SMS detection models analyze the extracted text.</p>
             </div>
             <div>
               <strong>04. Results</strong>
-              <p>Review the risk result, model scores and extracted text.</p>
+              <p>Review the combined risk assessment and extracted text.</p>
             </div>
           </div>
-          <p className="result-warning">
-            Note: This feature reuses the SMS text classifiers. It is not a dedicated
-            PDF-trained model, and its predictions may be incorrect.
-          </p>
         </div>
       </section>
     );
   }
-
-  /* ---------- Scan history ---------- */
+    /* ---------- Scan history ---------- */
 
   function renderHistory() {
     const filters = [
@@ -1644,6 +1613,10 @@ function App() {
                         Model:{" "}
                         {item.language === "english"
                           ? "English SMS"
+                          : item.language === "roman_urdu"
+                          ? "Roman Urdu"
+                          : item.language === "urdu"
+                          ? "Urdu"
                           : "Pakistan SMS"}
                       </span>
                     )}
@@ -1651,8 +1624,11 @@ function App() {
                     {(type === "Screenshot" || type === "PDF") && (
                       <>
                         {type === "PDF" && item.page_count !== undefined && (
-                          <span className="history-risk">Pages: {item.page_count}</span>
+                          <span className="history-risk">
+                            Pages: {item.page_count}
+                          </span>
                         )}
+
                         {item.pakistan_sms_analysis && (
                           <span className="history-risk">
                             Pakistan model:{" "}
@@ -2077,9 +2053,7 @@ function App() {
           </section>
         );
     }
-  }
-
-  const scannerPage = [
+  }  const scannerPage = [
     "Scanner Home",
     "Scam SMS",
     "Scam Email",
