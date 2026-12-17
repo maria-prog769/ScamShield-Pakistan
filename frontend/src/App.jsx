@@ -103,6 +103,7 @@ function toPercent(value) {
 function typeIcon(type) {
   if (type === "Email") return "📧";
   if (type === "Screenshot") return "🖼️";
+  if (type === "PDF") return "📄";
   return "💬";
 }
 
@@ -162,6 +163,13 @@ function App() {
   const [screenshotLoading, setScreenshotLoading] = useState(false);
   const [screenshotError, setScreenshotError] = useState("");
 
+  /* ---------- PDF scanner state ---------- */
+
+  const [pdfFile, setPdfFile] = useState(null);
+  const [pdfResult, setPdfResult] = useState(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+
   /* ---------- History state ---------- */
 
   const [history, setHistory] = useState(() => {
@@ -203,7 +211,8 @@ function App() {
       page === "Scanner Home" ||
       page === "Scam SMS" ||
       page === "Scam Email" ||
-      page === "Screenshot Scanner"
+      page === "Screenshot Scanner" ||
+      page === "PDF Scanner"
     ) {
       setScannerExpanded(true);
     }
@@ -480,6 +489,79 @@ function App() {
     }
   }
 
+  /* ---------- PDF scanning ---------- */
+
+  function selectPdf(event) {
+    const file = event.target.files?.[0];
+    setPdfError("");
+    setPdfResult(null);
+    setPdfFile(null);
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setPdfError("Unsupported format. Please select a PDF file.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setPdfError("PDF size must not exceed 10 MB.");
+      event.target.value = "";
+      return;
+    }
+    setPdfFile(file);
+  }
+
+  async function scanPdf() {
+    if (!pdfFile) {
+      setPdfError("Please select a PDF file first.");
+      return;
+    }
+
+    setPdfLoading(true);
+    setPdfError("");
+    setPdfResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("pdf", pdfFile);
+
+      const response = await fetch("http://127.0.0.1:5000/api/scan-pdf", {
+        method: "POST",
+        body: formData
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to scan this PDF.");
+      }
+
+      const pdfData = {
+        ...data,
+        message: data.extracted_text || "",
+        type: "PDF",
+        id: Date.now(),
+        date: new Date().toLocaleString()
+      };
+      setPdfResult(pdfData);
+      saveHistory(pdfData);
+    } catch (err) {
+      setPdfError(
+        err.message ||
+        "Could not connect to the PDF scanner. Make sure Flask is running."
+      );
+    } finally {
+      setPdfLoading(false);
+    }
+  }
+
+  function clearPdf() {
+    setPdfFile(null);
+    setPdfResult(null);
+    setPdfError("");
+    const input = document.getElementById("pdfInput");
+    if (input) input.value = "";
+  }
+
   /* ---------- History deletion ---------- */
 
   function requestDeleteAll() {
@@ -568,8 +650,8 @@ function App() {
             <h2>Stay one step ahead of scams.</h2>
 
             <p>
-              Analyze suspicious messages, emails and screenshots
-              to identify potential online fraud using Artificial Intelligence.
+              Analyze suspicious messages, emails, screenshots and PDF documents
+              to identify potential online fraud using text-based AI screening.
             </p>
 
             <button
@@ -740,6 +822,16 @@ function App() {
               Scan an image →
             </span>
           </button>
+
+          <button
+            className="scanner-choice"
+            onClick={() => navigateTo("PDF Scanner")}
+          >
+            <span className="scanner-choice-icon">📄</span>
+            <strong>PDF Scanner</strong>
+            <p>Upload a PDF document and analyze its extracted text for suspicious content.</p>
+            <span className="scanner-choice-link">Scan a PDF →</span>
+          </button>
         </div>
       </section>
     );
@@ -750,7 +842,8 @@ function App() {
   function renderResult(
     data,
     isEmail = false,
-    isScreenshot = false
+    isScreenshot = false,
+    isPdf = false
   ) {
     if (!data) return null;
 
@@ -830,8 +923,20 @@ function App() {
           </span>
         </div>
 
-        {isScreenshot ? (
+        {(isScreenshot || isPdf) ? (
           <>
+            {isPdf && (
+              <div className="message-box">
+                <span>PDF Processing Details</span>
+                <p>
+                  Pages: {data.page_count ?? "N/A"} ·
+                  Extraction: {data.extraction_method || "N/A"} ·
+                  Text pages: {data.text_pages ?? "N/A"} ·
+                  OCR pages: {data.ocr_pages ?? "N/A"}
+                </p>
+              </div>
+            )}
+
             <div className="score-grid screenshot-model-grid">
               {renderModelCard(
                 "Pakistan SMS Model",
@@ -851,21 +956,18 @@ function App() {
             )}
 
             <div className="message-box">
-              <span>Extracted Text (OCR)</span>
+              <span>{isPdf ? "Extracted PDF Text" : "Extracted Text (OCR)"}</span>
 
               <p className="extracted-text">
-                {data.extracted_text}
+                {data.extracted_text || "No readable text was extracted."}
               </p>
             </div>
 
             <p className="result-warning">
-              ⚠️ OCR extracts text from the screenshot. It is not
-              a separate image classification model. Both SMS models
-              analyze the extracted text. The English model was
-              trained using the UCI English SMS Spam Collection.
-              Urdu and Roman Urdu performance depends on the
-              Pakistan model's actual training data.
-              A low-risk result does not guarantee that content is safe.
+              ⚠️ {isPdf
+                ? "The PDF scanner extracts embedded text and uses OCR on scanned pages. The Pakistan and English SMS models analyze the extracted text; this is not a separately PDF-trained model."
+                : "OCR extracts text from the screenshot. It is not a separate image classification model. Both SMS models analyze the extracted text. The English model was trained using the UCI English SMS Spam Collection. Urdu and Roman Urdu performance depends on the Pakistan model's actual training data."}
+              {" "}A low-risk result does not guarantee that content is safe.
             </p>
           </>
         ) : (
@@ -1295,6 +1397,105 @@ function App() {
     );
   }
 
+  /* ---------- PDF scanner ---------- */
+
+  function renderPdfScanner() {
+    return (
+      <section className="content-card scanner-card">
+        <div className="scanner-head">
+          <div className="scanner-head-icon">📄</div>
+          <div>
+            <h2>PDF Scam Scanner</h2>
+            <p>
+              Upload a PDF message, notice or document. ScamShield extracts its text
+              and checks it using both SMS detection models and suspicious-pattern rules.
+            </p>
+          </div>
+        </div>
+
+        <div className="screenshot-upload-area">
+          <div className="screenshot-upload-icon">📑</div>
+          <h3>Upload Your PDF</h3>
+          <p>Select a PDF document from your device for text extraction and analysis.</p>
+          <label htmlFor="pdfInput" className="upload-button">Choose PDF</label>
+          <input
+            id="pdfInput"
+            type="file"
+            accept=".pdf,application/pdf"
+            onChange={selectPdf}
+            hidden
+          />
+          <span className="upload-formats">
+            PDF document · Maximum 10 MB · Up to 10 pages are processed
+          </span>
+        </div>
+
+        {pdfFile && (
+          <div className="screenshot-preview-card">
+            <div className="preview-heading">
+              <div>
+                <h3>Selected PDF</h3>
+                <p>{pdfFile.name}</p>
+              </div>
+              <button className="secondary-button" onClick={clearPdf} disabled={pdfLoading}>
+                Remove
+              </button>
+            </div>
+            <div className="screenshot-file-info">
+              <span>File size</span>
+              <strong>{(pdfFile.size / (1024 * 1024)).toFixed(2)} MB</strong>
+            </div>
+            <div className="scanner-actions">
+              <button className="primary-button" onClick={scanPdf} disabled={pdfLoading}>
+                {pdfLoading ? "Extracting Text & Analyzing..." : "🔍 Scan PDF"}
+              </button>
+              <button className="secondary-button" onClick={clearPdf} disabled={pdfLoading}>
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
+        {pdfError && <div className="error-message">{pdfError}</div>}
+
+        {pdfLoading && (
+          <div className="screenshot-loading">
+            <div className="loading-spinner" />
+            <p>Extracting PDF text and analyzing it. Please wait...</p>
+          </div>
+        )}
+
+        {renderResult(pdfResult, false, false, true)}
+
+        <div className="screenshot-information">
+          <h3>How PDF Scanning Works</h3>
+          <div className="screenshot-info-grid">
+            <div>
+              <strong>01. Upload</strong>
+              <p>Select a PDF document (maximum 10 MB).</p>
+            </div>
+            <div>
+              <strong>02. Text Extraction</strong>
+              <p>Embedded text is extracted; scanned pages use OCR.</p>
+            </div>
+            <div>
+              <strong>03. AI Analysis</strong>
+              <p>Both Pakistan SMS and English SMS models analyze the extracted text.</p>
+            </div>
+            <div>
+              <strong>04. Results</strong>
+              <p>Review the risk result, model scores and extracted text.</p>
+            </div>
+          </div>
+          <p className="result-warning">
+            Note: This feature reuses the SMS text classifiers. It is not a dedicated
+            PDF-trained model, and its predictions may be incorrect.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   /* ---------- Scan history ---------- */
 
   function renderHistory() {
@@ -1302,7 +1503,8 @@ function App() {
       "All",
       "SMS",
       "Email",
-      "Screenshot"
+      "Screenshot",
+      "PDF"
     ];
 
     const countFor = (filter) =>
@@ -1326,7 +1528,7 @@ function App() {
             <h2>Scan History</h2>
 
             <p>
-              Your previously analyzed messages, emails and screenshots.
+              Your previously analyzed messages, emails, screenshots and PDFs.
             </p>
           </div>
 
@@ -1368,7 +1570,7 @@ function App() {
             <strong>No scan history yet</strong>
 
             <p>
-              Analyze your first message, email or screenshot!
+              Analyze your first message, email, screenshot or PDF!
             </p>
 
             <button
@@ -1446,8 +1648,11 @@ function App() {
                       </span>
                     )}
 
-                    {type === "Screenshot" && (
+                    {(type === "Screenshot" || type === "PDF") && (
                       <>
+                        {type === "PDF" && item.page_count !== undefined && (
+                          <span className="history-risk">Pages: {item.page_count}</span>
+                        )}
                         {item.pakistan_sms_analysis && (
                           <span className="history-risk">
                             Pakistan model:{" "}
@@ -1842,6 +2047,9 @@ function App() {
       case "Screenshot Scanner":
         return renderScreenshotScanner();
 
+      case "PDF Scanner":
+        return renderPdfScanner();
+
       case "Scan History":
         return renderHistory();
 
@@ -1875,7 +2083,8 @@ function App() {
     "Scanner Home",
     "Scam SMS",
     "Scam Email",
-    "Screenshot Scanner"
+    "Screenshot Scanner",
+    "PDF Scanner"
   ].includes(activePage);
 
   /* ---------- Main layout ---------- */
@@ -1978,6 +2187,15 @@ function App() {
                 }
               >
                 🖼️ &nbsp; Screenshot Scanner
+              </button>
+
+              <button
+                className={`submenu-item ${
+                  activePage === "PDF Scanner" ? "active" : ""
+                }`}
+                onClick={() => navigateTo("PDF Scanner")}
+              >
+                📄 &nbsp; PDF Scanner
               </button>
             </div>
           )}
