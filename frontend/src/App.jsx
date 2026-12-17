@@ -468,8 +468,7 @@ function App() {
       setScreenshotLoading(false);
     }
   }
-
-  function clearScreenshot() {
+    function clearScreenshot() {
     if (screenshotPreview) {
       URL.revokeObjectURL(screenshotPreview);
     }
@@ -479,9 +478,7 @@ function App() {
     setScreenshotResult(null);
     setScreenshotError("");
 
-    const input = document.getElementById(
-      "screenshotInput"
-    );
+    const input = document.getElementById("screenshotInput");
 
     if (input) {
       input.value = "";
@@ -492,9 +489,11 @@ function App() {
 
   function selectPdf(event) {
     const file = event.target.files?.[0];
+
     setPdfError("");
     setPdfResult(null);
     setPdfFile(null);
+
     if (!file) return;
 
     if (!file.name.toLowerCase().endsWith(".pdf")) {
@@ -502,11 +501,13 @@ function App() {
       event.target.value = "";
       return;
     }
+
     if (file.size > 10 * 1024 * 1024) {
       setPdfError("PDF size must not exceed 10 MB.");
       event.target.value = "";
       return;
     }
+
     setPdfFile(file);
   }
 
@@ -524,10 +525,14 @@ function App() {
       const formData = new FormData();
       formData.append("pdf", pdfFile);
 
-      const response = await fetch("http://127.0.0.1:5000/api/scan-pdf", {
-        method: "POST",
-        body: formData
-      });
+      const response = await fetch(
+        "http://127.0.0.1:5000/api/scan-pdf",
+        {
+          method: "POST",
+          body: formData
+        }
+      );
+
       const data = await response.json();
 
       if (!response.ok) {
@@ -541,6 +546,7 @@ function App() {
         id: Date.now(),
         date: new Date().toLocaleString()
       };
+
       setPdfResult(pdfData);
       saveHistory(pdfData);
     } catch (err) {
@@ -557,10 +563,13 @@ function App() {
     setPdfFile(null);
     setPdfResult(null);
     setPdfError("");
+
     const input = document.getElementById("pdfInput");
+
     if (input) input.value = "";
   }
-    /* ---------- History deletion ---------- */
+
+  /* ---------- History deletion ---------- */
 
   function requestDeleteAll() {
     setDeleteTarget({ type: "all" });
@@ -584,9 +593,7 @@ function App() {
       setHistory([]);
 
       try {
-        localStorage.removeItem(
-          "scamShieldHistory"
-        );
+        localStorage.removeItem("scamShieldHistory");
       } catch {
         console.error("Could not clear scan history.");
       }
@@ -598,7 +605,6 @@ function App() {
       );
 
       setHistory(updatedHistory);
-
       persistHistory(updatedHistory);
     }
 
@@ -614,16 +620,10 @@ function App() {
       }
     }
 
-    window.addEventListener(
-      "keydown",
-      handleKey
-    );
+    window.addEventListener("keydown", handleKey);
 
     return () => {
-      window.removeEventListener(
-        "keydown",
-        handleKey
-      );
+      window.removeEventListener("keydown", handleKey);
     };
   }, [deleteTarget]);
 
@@ -640,6 +640,23 @@ function App() {
     return (
       <>
         <section className="hero">
+          <video
+            className="hero-video"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-hidden="true"
+          >
+            <source
+              src="/videos/cyber-security.mp4"
+              type="video/mp4"
+            />
+          </video>
+
+          <div className="hero-overlay"></div>
+
           <div className="hero-content">
             <span className="hero-label">
               YOUR DIGITAL SAFETY PARTNER
@@ -648,8 +665,9 @@ function App() {
             <h2>Stay one step ahead of scams.</h2>
 
             <p>
-              Analyze suspicious messages, emails, screenshots and PDF documents
-              to identify potential online fraud using text-based AI screening.
+              Analyze suspicious messages, emails, screenshots and PDF
+              documents to identify potential online fraud using
+              text-based AI screening.
             </p>
 
             <button
@@ -659,8 +677,6 @@ function App() {
               Start Scanning →
             </button>
           </div>
-
-          <div className="hero-shield">🛡️</div>
         </section>
 
         <section className="stats-grid">
@@ -775,7 +791,6 @@ function App() {
             onClick={() => navigateTo("Scam SMS")}
           >
             <span className="scanner-choice-icon">💬</span>
-
             <strong>Scam SMS</strong>
 
             <p>
@@ -792,7 +807,6 @@ function App() {
             onClick={() => navigateTo("Scam Email")}
           >
             <span className="scanner-choice-icon">📧</span>
-
             <strong>Scam Email</strong>
 
             <p>
@@ -809,7 +823,6 @@ function App() {
             onClick={() => navigateTo("Screenshot Scanner")}
           >
             <span className="scanner-choice-icon">🖼️</span>
-
             <strong>Screenshot Scanner</strong>
 
             <p>
@@ -826,11 +839,10 @@ function App() {
             onClick={() => navigateTo("PDF Scanner")}
           >
             <span className="scanner-choice-icon">📄</span>
-
             <strong>PDF Scanner</strong>
 
             <p>
-              Upload a PDF document and analyze its extracted text for suspicious content.
+              Upload a PDF document and analyze its extracted text.
             </p>
 
             <span className="scanner-choice-link">
@@ -841,294 +853,7 @@ function App() {
       </section>
     );
   }
-
-  /* ---------- Result display ---------- */
-
-  function renderResult(
-    data,
-    isEmail = false,
-    isScreenshot = false,
-    isPdf = false
-  ) {
-    if (!data) return null;
-
-    const pakistanAnalysis =
-      data.pakistan_sms_analysis;
-
-    const englishAnalysis =
-      data.english_sms_analysis;
-
-    function renderModelCard(title, analysis) {
-      return (
-        <div className="score-item">
-          <div className="score-row">
-            <span>{title}</span>
-
-            <strong>
-              {analysis?.result || "Unavailable"}
-            </strong>
-          </div>
-
-          <div className="score-row">
-            <span>Phishing Score</span>
-
-            <strong>
-              {analysis?.phishing_score !== undefined
-                ? `${analysis.phishing_score}%`
-                : "N/A"}
-            </strong>
-          </div>
-
-          <div className="bar">
-            <div
-              className="bar-fill"
-              style={{
-                width: `${toPercent(
-                  analysis?.phishing_score
-                )}%`
-              }}
-            />
-          </div>
-
-          <p className="result-warning">
-            Risk: {analysis?.risk_level || "Unavailable"}
-          </p>
-
-          <p className="result-warning">
-            Model Score:{" "}
-            {analysis?.model_score !== undefined
-              ? `${analysis.model_score}%`
-              : "N/A"}
-          </p>
-        </div>
-      );
-    }
-
-    return (
-      <div className={`scan-result tone-${getTone(data)}`}>
-        <div className="result-top">
-          <div>
-            <span className="result-kicker">
-              Analysis Result
-            </span>
-
-            <h2
-              className={
-                data.prediction === 1
-                  ? "scam-result"
-                  : "legitimate-result"
-              }
-            >
-              {data.result}
-            </h2>
-          </div>
-
-          <span className="risk-badge">
-            {data.risk_level} Risk
-          </span>
-        </div>
-
-        {(isScreenshot || isPdf) ? (
-          <>
-            {isPdf && (
-              <div className="message-box">
-                <span>PDF Processing Details</span>
-                <p>
-                  Pages: {data.page_count ?? "N/A"} ·
-                  Extraction: {data.extraction_method || "N/A"} ·
-                  Text pages: {data.text_pages ?? "N/A"} ·
-                  OCR pages: {data.ocr_pages ?? "N/A"}
-                </p>
-              </div>
-            )}
-
-            <div className="score-grid screenshot-model-grid">
-              {renderModelCard(
-                "Pakistan SMS Model",
-                pakistanAnalysis
-              )}
-
-              {renderModelCard(
-                "English SMS Model",
-                englishAnalysis
-              )}
-            </div>
-
-            {data.explanation && (
-              <p className="result-warning">
-                {data.explanation}
-              </p>
-            )}
-
-            <div className="message-box">
-              <span>
-                {isPdf ? "Extracted PDF Text" : "Extracted Text (OCR)"}
-              </span>
-
-              <p className="extracted-text">
-                {data.extracted_text || "No readable text was extracted."}
-              </p>
-            </div>
-
-            <p className="result-warning">
-              ⚠️ {isPdf
-                ? "The PDF scanner extracts embedded text and uses OCR on scanned pages. The Pakistan and English SMS models analyze the extracted text; this is not a separately PDF-trained model."
-                : "OCR extracts text from the screenshot. It is not a separate image classification model. Both SMS models analyze the extracted text. The English model was trained using the UCI English SMS Spam Collection. Urdu and Roman Urdu performance depends on the Pakistan model's actual training data."}
-              {" "}A low-risk result does not guarantee that content is safe.
-            </p>
-          </>
-        ) : (
-          <>
-            {!isEmail && data.model_used && (
-              <p className="result-warning">
-                Model Used: {data.model_used}
-              </p>
-            )}
-
-            <div className="score-grid">
-              <div className="score-item">
-                <div className="score-row">
-                  <span>Phishing Score</span>
-
-                  <strong>
-                    {data.phishing_score}%
-                  </strong>
-                </div>
-
-                <div className="bar">
-                  <div
-                    className="bar-fill"
-                    style={{
-                      width: `${toPercent(
-                        data.phishing_score
-                      )}%`
-                    }}
-                  />
-                </div>
-
-                <div className="score-row">
-                  <span>Model Score</span>
-                  <strong>
-                    {data.model_score}%
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            {data.explanation && (
-              <p className="result-warning">
-                {data.explanation}
-              </p>
-            )}
-          </>
-        )}
-      </div>
-    );
-  }
-    /* ---------- SMS scanner ---------- */
-
-  function renderSmsScanner() {
-    return (
-      <section className="content-card scanner-card">
-        <div className="scanner-head">
-          <div className="scanner-head-icon">💬</div>
-
-          <div>
-            <h2>Scam SMS Scanner</h2>
-
-            <p>
-              Analyze suspicious SMS messages and WhatsApp text
-              using the appropriate message detection model.
-            </p>
-          </div>
-        </div>
-
-        <div className="sms-language-selector">
-          <label htmlFor="smsLanguage">
-            Select Message Language
-          </label>
-
-          <select
-            id="smsLanguage"
-            value={smsLanguage}
-            onChange={(e) => {
-              setSmsLanguage(e.target.value);
-              setResult(null);
-              setError("");
-            }}
-          >
-            <option value="urdu">Urdu</option>
-            <option value="roman_urdu">Roman Urdu</option>
-            <option value="english">English</option>
-          </select>
-
-          <p>
-            {smsLanguage === "urdu"
-              ? "Using the Pakistan SMS detection model for Urdu messages."
-              : smsLanguage === "roman_urdu"
-              ? "Using the Pakistan SMS detection model for Roman Urdu messages."
-              : "Using the English SMS model trained on the UCI SMS Spam Collection."}
-          </p>
-        </div>
-
-        <label htmlFor="messageInput">
-          Enter your message
-        </label>
-
-        <div className="textarea-wrap">
-          <textarea
-            id="messageInput"
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder={
-              smsLanguage === "urdu"
-                ? "مثال: مبارک ہو! آپ نے انعام جیت لیا ہے..."
-                : smsLanguage === "roman_urdu"
-                ? "Example: Mubarak ho! Apka BISP mein 50000 ka inaam nikla hai..."
-                : "Example: Congratulations! You have won a free prize. Call now to claim."
-            }
-            rows={7}
-          />
-
-          <span className="char-count">
-            {message.length} characters
-          </span>
-        </div>
-
-        <div className="scanner-actions">
-          <button
-            className="primary-button"
-            onClick={scanMessage}
-            disabled={loading}
-          >
-            {loading
-              ? "Analyzing..."
-              : "🔍 Analyze Message"}
-          </button>
-
-          <button
-            className="secondary-button"
-            onClick={() => {
-              setMessage("");
-              setResult(null);
-              setError("");
-            }}
-          >
-            Clear
-          </button>
-        </div>
-
-        {error && (
-          <div className="error-message">
-            {error}
-          </div>
-        )}
-
-        {renderResult(result)}
-      </section>
-    );
-  }
-
+  
   /* ---------- Email scanner ---------- */
 
   function renderEmailScanner() {
@@ -1136,19 +861,13 @@ function App() {
       <section className="content-card scanner-card">
         <div className="scanner-head">
           <div className="scanner-head-icon">📧</div>
-
           <div>
             <h2>Scam Email Scanner</h2>
-
-            <p>
-              Analyze email content for potential phishing patterns.
-            </p>
+            <p>Analyze email content for potential phishing patterns.</p>
           </div>
         </div>
 
-        <label htmlFor="emailInput">
-          Enter email content
-        </label>
+        <label htmlFor="emailInput">Enter email content</label>
 
         <div className="textarea-wrap">
           <textarea
@@ -1158,7 +877,6 @@ function App() {
             placeholder="Paste the email text here..."
             rows={9}
           />
-
           <span className="char-count">
             {emailText.length} characters
           </span>
@@ -1170,9 +888,7 @@ function App() {
             onClick={scanEmail}
             disabled={emailLoading}
           >
-            {emailLoading
-              ? "Analyzing..."
-              : "📧 Analyze Email"}
+            {emailLoading ? "Analyzing..." : "📧 Analyze Email"}
           </button>
 
           <button
@@ -1188,9 +904,7 @@ function App() {
         </div>
 
         {emailError && (
-          <div className="error-message">
-            {emailError}
-          </div>
+          <div className="error-message">{emailError}</div>
         )}
 
         {renderResult(emailResult, true)}
@@ -1205,10 +919,8 @@ function App() {
       <section className="content-card scanner-card">
         <div className="scanner-head">
           <div className="scanner-head-icon">🖼️</div>
-
           <div>
             <h2>Screenshot Scam Scanner</h2>
-
             <p>
               Upload a screenshot of a suspicious message, payment
               notification, WhatsApp chat or banking alert.
@@ -1218,17 +930,12 @@ function App() {
 
         <div className="screenshot-upload-area">
           <div className="screenshot-upload-icon">📤</div>
-
           <h3>Upload Your Screenshot</h3>
-
           <p>
             Select an image from your device for text extraction and analysis.
           </p>
 
-          <label
-            htmlFor="screenshotInput"
-            className="upload-button"
-          >
+          <label htmlFor="screenshotInput" className="upload-button">
             Choose Image
           </label>
 
@@ -1276,12 +983,8 @@ function App() {
 
             <div className="screenshot-file-info">
               <span>File size</span>
-
               <strong>
-                {(
-                  screenshotFile.size /
-                  (1024 * 1024)
-                ).toFixed(2)} MB
+                {(screenshotFile.size / (1024 * 1024)).toFixed(2)} MB
               </strong>
             </div>
 
@@ -1308,27 +1011,19 @@ function App() {
         )}
 
         {screenshotError && (
-          <div className="error-message">
-            {screenshotError}
-          </div>
+          <div className="error-message">{screenshotError}</div>
         )}
 
         {screenshotLoading && (
           <div className="screenshot-loading">
             <div className="loading-spinner" />
-
             <p>
-              Extracting text and analyzing the screenshot.
-              Please wait...
+              Extracting text and analyzing the screenshot. Please wait...
             </p>
           </div>
         )}
 
-        {renderResult(
-          screenshotResult,
-          false,
-          true
-        )}
+        {renderResult(screenshotResult, false, true)}
 
         <div className="screenshot-information">
           <h3>How Screenshot Scanning Works</h3>
@@ -1341,9 +1036,7 @@ function App() {
 
             <div>
               <strong>02. OCR Extraction</strong>
-              <p>
-                Tesseract extracts readable English and Urdu text.
-              </p>
+              <p>Tesseract extracts readable English and Urdu text.</p>
             </div>
 
             <div>
@@ -1357,8 +1050,7 @@ function App() {
             <div>
               <strong>04. Results</strong>
               <p>
-                Review both model predictions, risk levels
-                and extracted text.
+                Review both model predictions, risk levels and extracted text.
               </p>
             </div>
           </div>
@@ -1377,8 +1069,9 @@ function App() {
           <div>
             <h2>PDF Scam Scanner</h2>
             <p>
-              Upload a PDF message, notice or document. ScamShield extracts its text
-              and checks it using both SMS detection models and suspicious-pattern rules.
+              Upload a PDF message, notice or document. ScamShield extracts
+              its text and checks it using both SMS detection models and
+              suspicious-pattern rules.
             </p>
           </div>
         </div>
@@ -1386,8 +1079,14 @@ function App() {
         <div className="screenshot-upload-area">
           <div className="screenshot-upload-icon">📑</div>
           <h3>Upload Your PDF</h3>
-          <p>Select a PDF document from your device for text extraction and analysis.</p>
-          <label htmlFor="pdfInput" className="upload-button">Choose PDF</label>
+          <p>
+            Select a PDF document from your device for text extraction and analysis.
+          </p>
+
+          <label htmlFor="pdfInput" className="upload-button">
+            Choose PDF
+          </label>
+
           <input
             id="pdfInput"
             type="file"
@@ -1395,6 +1094,7 @@ function App() {
             onChange={selectPdf}
             hidden
           />
+
           <span className="upload-formats">
             PDF document · Maximum 10 MB · Up to 10 pages are processed
           </span>
@@ -1407,19 +1107,37 @@ function App() {
                 <h3>Selected PDF</h3>
                 <p>{pdfFile.name}</p>
               </div>
-              <button className="secondary-button" onClick={clearPdf} disabled={pdfLoading}>
+
+              <button
+                className="secondary-button"
+                onClick={clearPdf}
+                disabled={pdfLoading}
+              >
                 Remove
               </button>
             </div>
+
             <div className="screenshot-file-info">
               <span>File size</span>
-              <strong>{(pdfFile.size / (1024 * 1024)).toFixed(2)} MB</strong>
+              <strong>
+                {(pdfFile.size / (1024 * 1024)).toFixed(2)} MB
+              </strong>
             </div>
+
             <div className="scanner-actions">
-              <button className="primary-button" onClick={scanPdf} disabled={pdfLoading}>
+              <button
+                className="primary-button"
+                onClick={scanPdf}
+                disabled={pdfLoading}
+              >
                 {pdfLoading ? "Extracting Text & Analyzing..." : "🔍 Scan PDF"}
               </button>
-              <button className="secondary-button" onClick={clearPdf} disabled={pdfLoading}>
+
+              <button
+                className="secondary-button"
+                onClick={clearPdf}
+                disabled={pdfLoading}
+              >
                 Clear
               </button>
             </div>
@@ -1427,15 +1145,13 @@ function App() {
         )}
 
         {pdfError && (
-          <div className="error-message">
-            {pdfError}
-          </div>
+          <div className="error-message">{pdfError}</div>
         )}
 
         {pdfLoading && (
           <div className="screenshot-loading">
             <div className="loading-spinner" />
-            <p>Extracting PDF text and analyzing the document. Please wait...</p>
+            <p>Extracting PDF text and analyzing it. Please wait...</p>
           </div>
         )}
 
@@ -1443,38 +1159,44 @@ function App() {
 
         <div className="screenshot-information">
           <h3>How PDF Scanning Works</h3>
+
           <div className="screenshot-info-grid">
             <div>
               <strong>01. Upload</strong>
-              <p>Select a PDF document from your device.</p>
+              <p>Select a PDF document (maximum 10 MB).</p>
             </div>
+
             <div>
               <strong>02. Text Extraction</strong>
-              <p>Embedded text is extracted, and OCR is used for scanned pages.</p>
+              <p>Embedded text is extracted; scanned pages use OCR.</p>
             </div>
+
             <div>
               <strong>03. AI Analysis</strong>
-              <p>Both Pakistan SMS and English SMS detection models analyze the extracted text.</p>
+              <p>
+                Both Pakistan SMS and English SMS models analyze the extracted text.
+              </p>
             </div>
+
             <div>
               <strong>04. Results</strong>
-              <p>Review the combined risk assessment and extracted text.</p>
+              <p>Review the risk result, model scores and extracted text.</p>
             </div>
           </div>
+
+          <p className="result-warning">
+            Note: This feature reuses the SMS text classifiers. It is not
+            a dedicated PDF-trained model, and its predictions may be incorrect.
+          </p>
         </div>
       </section>
     );
   }
-    /* ---------- Scan history ---------- */
+
+  /* ---------- Scan history ---------- */
 
   function renderHistory() {
-    const filters = [
-      "All",
-      "SMS",
-      "Email",
-      "Screenshot",
-      "PDF"
-    ];
+    const filters = ["All", "SMS", "Email", "Screenshot", "PDF"];
 
     const countFor = (filter) =>
       filter === "All"
@@ -1495,7 +1217,6 @@ function App() {
         <div className="history-heading">
           <div>
             <h2>Scan History</h2>
-
             <p>
               Your previously analyzed messages, emails, screenshots and PDFs.
             </p>
@@ -1523,10 +1244,7 @@ function App() {
                 onClick={() => setHistoryFilter(filter)}
               >
                 {filter}
-
-                <span>
-                  {countFor(filter)}
-                </span>
+                <span>{countFor(filter)}</span>
               </button>
             ))}
           </div>
@@ -1535,9 +1253,7 @@ function App() {
         {history.length === 0 ? (
           <div className="history-empty">
             <div className="history-empty-icon">📭</div>
-
             <strong>No scan history yet</strong>
-
             <p>
               Analyze your first message, email, screenshot or PDF!
             </p>
@@ -1552,12 +1268,8 @@ function App() {
         ) : visibleHistory.length === 0 ? (
           <div className="history-empty">
             <div className="history-empty-icon">🔎</div>
-
             <strong>Nothing here</strong>
-
-            <p>
-              No {historyFilter} scans in your history.
-            </p>
+            <p>No {historyFilter} scans in your history.</p>
           </div>
         ) : (
           <div className="history-list">
@@ -1574,7 +1286,6 @@ function App() {
                       <span className="history-type">
                         {typeIcon(type)} {type}
                       </span>
-
                       <h3>{item.result}</h3>
                     </div>
 
@@ -1593,9 +1304,7 @@ function App() {
                     </div>
                   </div>
 
-                  <p className="history-message">
-                    {item.message}
-                  </p>
+                  <p className="history-message">{item.message}</p>
 
                   <div className="history-chips">
                     <span className="history-risk">
@@ -1631,15 +1340,13 @@ function App() {
 
                         {item.pakistan_sms_analysis && (
                           <span className="history-risk">
-                            Pakistan model:{" "}
-                            {item.pakistan_sms_analysis.result}
+                            Pakistan model: {item.pakistan_sms_analysis.result}
                           </span>
                         )}
 
                         {item.english_sms_analysis && (
                           <span className="history-risk">
-                            English model:{" "}
-                            {item.english_sms_analysis.result}
+                            English model: {item.english_sms_analysis.result}
                           </span>
                         )}
                       </>
@@ -1653,31 +1360,23 @@ function App() {
       </section>
     );
   }
-
-  /* ---------- Settings ---------- */
+    /* ---------- Settings ---------- */
 
   function renderSettings() {
     const themeList =
-      settings.mode === "dark"
-        ? darkThemes
-        : lightThemes;
+      settings.mode === "dark" ? darkThemes : lightThemes;
 
     const themeKey =
-      settings.mode === "dark"
-        ? "darkTheme"
-        : "lightTheme";
+      settings.mode === "dark" ? "darkTheme" : "lightTheme";
 
-    const selectedThemeId =
-      settings[themeKey];
+    const selectedThemeId = settings[themeKey];
 
     return (
       <section className="settings-page">
         <div className="settings-intro">
           <div className="settings-intro-icon">⚙️</div>
-
           <div>
             <h2>Personalize Your Experience</h2>
-
             <p>
               Customize the appearance and behavior of your ScamShield
               dashboard. Your preferences are saved automatically.
@@ -1689,12 +1388,8 @@ function App() {
           <div className="settings-section-heading">
             <div>
               <h3>Appearance Mode</h3>
-
-              <p>
-                Choose between a bright or a dark interface.
-              </p>
+              <p>Choose between a bright or a dark interface.</p>
             </div>
-
             <span className="settings-section-icon">🌗</span>
           </div>
 
@@ -1707,14 +1402,10 @@ function App() {
               onClick={() => updateSetting("mode", "light")}
             >
               <span className="mode-option-icon">☀️</span>
-
               <span className="mode-option-text">
                 <strong>Light Mode</strong>
-                <small>
-                  Clean and bright for daytime use.
-                </small>
+                <small>Clean and bright for daytime use.</small>
               </span>
-
               <span className="mode-option-check">
                 {settings.mode === "light" ? "✓" : ""}
               </span>
@@ -1728,14 +1419,10 @@ function App() {
               onClick={() => updateSetting("mode", "dark")}
             >
               <span className="mode-option-icon">🌙</span>
-
               <span className="mode-option-text">
                 <strong>Dark Mode</strong>
-                <small>
-                  Easy on the eyes in low light.
-                </small>
+                <small>Easy on the eyes in low light.</small>
               </span>
-
               <span className="mode-option-check">
                 {settings.mode === "dark" ? "✓" : ""}
               </span>
@@ -1747,18 +1434,14 @@ function App() {
           <div className="settings-section-heading">
             <div>
               <h3>
-                {settings.mode === "dark"
-                  ? "Dark Themes"
-                  : "Light Themes"}
+                {settings.mode === "dark" ? "Dark Themes" : "Light Themes"}
               </h3>
-
               <p>
                 {settings.mode === "dark"
                   ? "Pick the dark color style you like most."
                   : "Pick the light color style you like most."}
               </p>
             </div>
-
             <span className="settings-section-icon">🎨</span>
           </div>
 
@@ -1770,9 +1453,7 @@ function App() {
                 className={`theme-card ${
                   selectedThemeId === theme.id ? "selected" : ""
                 }`}
-                onClick={() =>
-                  updateSetting(themeKey, theme.id)
-                }
+                onClick={() => updateSetting(themeKey, theme.id)}
               >
                 <div
                   className="theme-preview"
@@ -1784,7 +1465,6 @@ function App() {
                   }}
                 >
                   <div className="theme-preview-sidebar" />
-
                   <div className="theme-preview-content">
                     <span />
                     <span />
@@ -1795,13 +1475,9 @@ function App() {
                 <div className="theme-card-bottom">
                   <span
                     className="theme-color-dot"
-                    style={{
-                      background: theme.color
-                    }}
+                    style={{ background: theme.color }}
                   />
-
                   <strong>{theme.name}</strong>
-
                   <span className="theme-check">
                     {selectedThemeId === theme.id ? "✓" : ""}
                   </span>
@@ -1815,102 +1491,55 @@ function App() {
           <div className="settings-section-heading">
             <div>
               <h3>Interface Preferences</h3>
-
-              <p>
-                Control the way the dashboard responds.
-              </p>
+              <p>Control the way the dashboard responds.</p>
             </div>
-
             <span className="settings-section-icon">✨</span>
           </div>
 
           <div className="settings-options">
-            <div className="setting-option">
-              <div className="setting-option-icon">🖱️</div>
+            {[
+              {
+                key: "hoverEffects",
+                icon: "🖱️",
+                title: "Hover Effects",
+                description: "Enable interactive effects when hovering over buttons and cards."
+              },
+              {
+                key: "animations",
+                icon: "🎞️",
+                title: "Animations",
+                description: "Enable smooth transitions and interface animations."
+              },
+              {
+                key: "compactSidebar",
+                icon: "📐",
+                title: "Compact Sidebar",
+                description: "Use a narrower sidebar to give more room to the main content."
+              }
+            ].map((option) => (
+              <div className="setting-option" key={option.key}>
+                <div className="setting-option-icon">{option.icon}</div>
 
-              <div className="setting-option-text">
-                <strong>Hover Effects</strong>
+                <div className="setting-option-text">
+                  <strong>{option.title}</strong>
+                  <p>{option.description}</p>
+                </div>
 
-                <p>
-                  Enable interactive effects when hovering over buttons and cards.
-                </p>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings[option.key]}
+                  className={`setting-switch ${
+                    settings[option.key] ? "on" : ""
+                  }`}
+                  onClick={() =>
+                    updateSetting(option.key, !settings[option.key])
+                  }
+                >
+                  <span />
+                </button>
               </div>
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.hoverEffects}
-                className={`setting-switch ${
-                  settings.hoverEffects ? "on" : ""
-                }`}
-                onClick={() =>
-                  updateSetting(
-                    "hoverEffects",
-                    !settings.hoverEffects
-                  )
-                }
-              >
-                <span />
-              </button>
-            </div>
-
-            <div className="setting-option">
-              <div className="setting-option-icon">🎞️</div>
-
-              <div className="setting-option-text">
-                <strong>Animations</strong>
-
-                <p>
-                  Enable smooth transitions and interface animations.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.animations}
-                className={`setting-switch ${
-                  settings.animations ? "on" : ""
-                }`}
-                onClick={() =>
-                  updateSetting(
-                    "animations",
-                    !settings.animations
-                  )
-                }
-              >
-                <span />
-              </button>
-            </div>
-
-            <div className="setting-option">
-              <div className="setting-option-icon">📐</div>
-
-              <div className="setting-option-text">
-                <strong>Compact Sidebar</strong>
-
-                <p>
-                  Use a narrower sidebar to give more room to the main content.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.compactSidebar}
-                className={`setting-switch ${
-                  settings.compactSidebar ? "on" : ""
-                }`}
-                onClick={() =>
-                  updateSetting(
-                    "compactSidebar",
-                    !settings.compactSidebar
-                  )
-                }
-              >
-                <span />
-              </button>
-            </div>
+            ))}
           </div>
         </div>
 
@@ -1918,33 +1547,22 @@ function App() {
           <div className="settings-section-heading">
             <div>
               <h3>Display Settings</h3>
-
-              <p>
-                Adjust text size and card appearance.
-              </p>
+              <p>Adjust text size and card appearance.</p>
             </div>
-
             <span className="settings-section-icon">🪄</span>
           </div>
 
           <div className="settings-select-grid">
             <label className="settings-select-card">
               <span className="settings-select-icon">🔤</span>
-
               <span>
                 <strong>Font Size</strong>
-                <small>
-                  Choose your preferred text size.
-                </small>
+                <small>Choose your preferred text size.</small>
               </span>
-
               <select
                 value={settings.fontSize}
                 onChange={(event) =>
-                  updateSetting(
-                    "fontSize",
-                    event.target.value
-                  )
+                  updateSetting("fontSize", event.target.value)
                 }
               >
                 <option value="small">Small</option>
@@ -1955,21 +1573,14 @@ function App() {
 
             <label className="settings-select-card">
               <span className="settings-select-icon">▢</span>
-
               <span>
                 <strong>Card Corners</strong>
-                <small>
-                  Change the shape of cards and panels.
-                </small>
+                <small>Change the shape of cards and panels.</small>
               </span>
-
               <select
                 value={settings.cardCorners}
                 onChange={(event) =>
-                  updateSetting(
-                    "cardCorners",
-                    event.target.value
-                  )
+                  updateSetting("cardCorners", event.target.value)
                 }
               >
                 <option value="soft">Soft</option>
@@ -1983,12 +1594,8 @@ function App() {
         <div className="settings-footer">
           <div>
             <strong>Restore Default Settings</strong>
-
-            <p>
-              Return the interface to its original appearance.
-            </p>
+            <p>Return the interface to its original appearance.</p>
           </div>
-
           <button
             className="reset-settings-button"
             onClick={resetSettings}
@@ -2010,40 +1617,29 @@ function App() {
     switch (activePage) {
       case "Dashboard":
         return renderDashboard();
-
       case "Scanner Home":
         return renderScannerHome();
-
       case "Scam SMS":
         return renderSmsScanner();
-
       case "Scam Email":
         return renderEmailScanner();
-
       case "Screenshot Scanner":
         return renderScreenshotScanner();
-
       case "PDF Scanner":
         return renderPdfScanner();
-
       case "Scan History":
         return renderHistory();
-
       case "Settings":
         return renderSettings();
-
       default:
         return (
           <section className="content-card coming-soon">
             <div className="reminder-icon">🚧</div>
-
             <h2>{activePage}</h2>
-
             <p>
               This section will be developed in the next stages
               of ScamShield Pakistan.
             </p>
-
             <button
               className="primary-button"
               onClick={() => navigateTo("Dashboard")}
@@ -2053,7 +1649,9 @@ function App() {
           </section>
         );
     }
-  }  const scannerPage = [
+  }
+
+  const scannerPage = [
     "Scanner Home",
     "Scam SMS",
     "Scam Email",
@@ -2066,17 +1664,11 @@ function App() {
   return (
     <div
       className={`app ${
-        settings.hoverEffects
-          ? "hover-enabled"
-          : "hover-disabled"
+        settings.hoverEffects ? "hover-enabled" : "hover-disabled"
       } ${
-        settings.animations
-          ? "animations-enabled"
-          : "animations-disabled"
+        settings.animations ? "animations-enabled" : "animations-disabled"
       } ${
-        settings.compactSidebar
-          ? "compact-sidebar"
-          : ""
+        settings.compactSidebar ? "compact-sidebar" : ""
       }`}
       data-mode={settings.mode}
       data-theme={activeTheme}
@@ -2086,20 +1678,14 @@ function App() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-icon">S</div>
-
           <div className="brand-text">
             <h2>ScamShield</h2>
             <span>PAKISTAN</span>
-
-            <p className="brand-tagline">
-              AI-Powered Scam Detection
-            </p>
+            <p className="brand-tagline">AI-Powered Scam Detection</p>
           </div>
         </div>
 
-        <p className="menu-heading">
-          MAIN MENU
-        </p>
+        <p className="menu-heading">MAIN MENU</p>
 
         <nav>
           <button
@@ -2112,19 +1698,13 @@ function App() {
           </button>
 
           <button
-            className={`menu-item ${
-              scannerPage ? "active" : ""
-            }`}
+            className={`menu-item ${scannerPage ? "active" : ""}`}
             onClick={() => {
               setScannerExpanded(!scannerExpanded);
-
-              if (!scannerPage) {
-                setActivePage("Scanner Home");
-              }
+              if (!scannerPage) setActivePage("Scanner Home");
             }}
           >
             🔍 &nbsp; Scam Scanner
-
             <span className="submenu-arrow">
               {scannerExpanded ? "⌄" : "›"}
             </span>
@@ -2152,13 +1732,9 @@ function App() {
 
               <button
                 className={`submenu-item ${
-                  activePage === "Screenshot Scanner"
-                    ? "active"
-                    : ""
+                  activePage === "Screenshot Scanner" ? "active" : ""
                 }`}
-                onClick={() =>
-                  navigateTo("Screenshot Scanner")
-                }
+                onClick={() => navigateTo("Screenshot Scanner")}
               >
                 🖼️ &nbsp; Screenshot Scanner
               </button>
@@ -2196,31 +1772,19 @@ function App() {
         <div className="sidebar-bottom">
           <div className="security-card">
             <span>🛡️</span>
-
             <h3>Stay Protected</h3>
-
-            <p>
-              Think before you click. Stay safe online.
-            </p>
+            <p>Think before you click. Stay safe online.</p>
           </div>
-
-          <p className="version">
-            ScamShield Pakistan v1.0
-          </p>
+          <p className="version">ScamShield Pakistan v1.0</p>
         </div>
       </aside>
 
       <main className="main-content">
         <header className="topbar">
           <div>
-            <p className="welcome">
-              WELCOME TO SCAMSHIELD
-            </p>
-
+            <p className="welcome">WELCOME TO SCAMSHIELD</p>
             <h1>
-              {activePage === "Scanner Home"
-                ? "Scam Scanner"
-                : activePage}
+              {activePage === "Scanner Home" ? "Scam Scanner" : activePage}
             </h1>
           </div>
 
@@ -2231,9 +1795,7 @@ function App() {
               onClick={() =>
                 updateSetting(
                   "mode",
-                  settings.mode === "dark"
-                    ? "light"
-                    : "dark"
+                  settings.mode === "dark" ? "light" : "dark"
                 )
               }
               aria-label={
@@ -2252,7 +1814,6 @@ function App() {
 
             <div className="profile">
               <div className="profile-icon">U</div>
-
               <div>
                 <strong>Guest User</strong>
                 <p>Pakistan</p>
@@ -2293,19 +1854,11 @@ function App() {
             </p>
 
             {itemToDelete && (
-              <div
-                className={`modal-preview tone-${getTone(
-                  itemToDelete
-                )}`}
-              >
+              <div className={`modal-preview tone-${getTone(itemToDelete)}`}>
                 <strong>
-                  {typeIcon(itemToDelete.type || "SMS")}{" "}
-                  {itemToDelete.result}
+                  {typeIcon(itemToDelete.type || "SMS")} {itemToDelete.result}
                 </strong>
-
-                <span>
-                  {itemToDelete.message}
-                </span>
+                <span>{itemToDelete.message}</span>
               </div>
             )}
 
