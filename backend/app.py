@@ -11,6 +11,8 @@ from PIL import (
 from werkzeug.utils import secure_filename
 import pytesseract
 from pytesseract import Output
+import shutil
+import os
 import joblib
 import io
 import re
@@ -18,7 +20,23 @@ import fitz
 
 from email_detector import detect_email
 
+# --------------------------------------------------
+# TESSERACT OCR CONFIGURATION
+# --------------------------------------------------
 
+tesseract_path = shutil.which("tesseract")
+
+# Windows fallback
+if not tesseract_path and os.name == "nt":
+    windows_path = Path(
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    )
+
+    if windows_path.exists():
+        tesseract_path = str(windows_path)
+
+if tesseract_path:
+    pytesseract.pytesseract.tesseract_cmd = tesseract_path
 # --------------------------------------------------
 # FLASK CONFIGURATION
 # --------------------------------------------------
