@@ -77,7 +77,6 @@ function loadSettings() {
 /* ---------- SMS scanner helpers ---------- */
 
 const LANGUAGE_OPTIONS = [
-  { id: "urdu", label: "اردو", sub: "Urdu" },
   { id: "roman_urdu", label: "Roman Urdu", sub: "Latin script" },
   { id: "english", label: "English", sub: "English SMS" }
 ];
