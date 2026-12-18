@@ -53,13 +53,9 @@ textarea:focus-visible {
 
 /* =========================================================
    THEME SYSTEM
-   Every colour in the interface comes from these variables.
-   .app[data-mode]  -> light / dark status colours
-   .app[data-theme] -> colour palette (6 light + 6 dark)
    ========================================================= */
 
 .app {
-  /* Default palette: Ocean Breeze (light) */
   --ink: #0b1b2e;
   --teal: #0fa897;
   --teal-deep: #0a7f86;
@@ -72,7 +68,6 @@ textarea:focus-visible {
   --muted: #6b7a90;
   --line: #e4eaf1;
 
-  /* Status colours (light) */
   --danger: #e5484d;
   --danger-bg: #fff4f4;
   --danger-line: #ffd6d7;
@@ -99,8 +94,6 @@ textarea:focus-visible {
   color: var(--text);
   background: var(--bg);
 }
-
-/* ---------- Dark mode status colours ---------- */
 
 .app[data-mode="dark"] {
   color-scheme: dark;
@@ -337,7 +330,7 @@ textarea:focus-visible {
   overflow: hidden;
 }
 
-/* ---------- Sidebar (always dark) ---------- */
+/* ---------- Sidebar ---------- */
 
 .sidebar {
   width: 256px;
@@ -1014,7 +1007,7 @@ textarea:focus-visible {
 }
 
 /* =========================================================
-   SCANNERS
+   SCANNERS (shared)
    ========================================================= */
 
 .scanner-card,
@@ -1062,47 +1055,6 @@ textarea:focus-visible {
   color: var(--text);
   font-size: 13px;
   font-weight: 700;
-}
-
-.textarea-wrap {
-  position: relative;
-}
-
-.scanner-card textarea {
-  display: block;
-  width: 100%;
-  min-height: 170px;
-  padding: 16px 18px 38px;
-  color: var(--text);
-  font-size: 14px;
-  line-height: 1.7;
-  background: var(--surface-alt);
-  border: 1.5px solid var(--line);
-  border-radius: var(--radius-md);
-  resize: vertical;
-  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
-}
-
-.scanner-card textarea::placeholder {
-  color: var(--muted);
-  opacity: 0.7;
-}
-
-.scanner-card textarea:focus {
-  outline: none;
-  background: var(--surface);
-  border-color: var(--teal);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal) 16%, transparent);
-}
-
-.char-count {
-  position: absolute;
-  right: 16px;
-  bottom: 12px;
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 600;
-  pointer-events: none;
 }
 
 .scanner-actions {
@@ -1187,13 +1139,230 @@ button.scanner-choice:hover {
   font-weight: 800;
 }
 
-/* ---------- Scan results ---------- */
+/* =========================================================
+   SMS / EMAIL SCANNER (text input pages)
+   ========================================================= */
 
-.scan-result {
+.sms-scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.sms-scanner .scanner-head {
+  margin-bottom: 0;
+}
+
+.sms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sms-label {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.sms-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ---------- Language switch ---------- */
+
+.lang-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lang-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 15px 10px;
+  color: var(--text);
+  background: var(--surface-alt);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  transition: border-color 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.lang-option strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.lang-option small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.lang-option:hover {
+  border-color: var(--teal);
+  transform: translateY(-2px);
+}
+
+.lang-option.selected {
+  background: var(--teal-tint);
+  border: 2px solid var(--teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 15%, transparent);
+}
+
+.lang-option.selected strong {
+  color: var(--accent);
+}
+
+/* ---------- Sample chips ---------- */
+
+.sample-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sample-chips small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.sample-chip {
+  padding: 6px 13px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.sample-chip:hover {
+  color: var(--accent);
+  background: var(--teal-tint);
+  border: 1px solid var(--teal);
+}
+
+/* ---------- Textarea ---------- */
+
+.sms-textarea-wrap {
+  position: relative;
+}
+
+.sms-textarea-wrap textarea {
+  display: block;
+  width: 100%;
+  min-height: 170px;
+  padding: 16px 18px 40px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.7;
+  background: var(--surface-alt);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  resize: vertical;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+
+.sms-textarea-wrap textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+.sms-textarea-wrap textarea:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--teal);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--teal) 16%, transparent);
+}
+
+.sms-char-count {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* ---------- Language hint ---------- */
+
+.language-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--text);
+  font-size: 13px;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-line);
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius-sm);
+}
+
+.language-hint button {
+  padding: 7px 14px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--warning);
+  border: none;
+  border-radius: 8px;
+}
+
+/* ---------- Actions ---------- */
+
+.sms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.sms-shortcut {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.btn-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+}
+
+@keyframes btn-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* =========================================================
+   ANALYSIS RESULT CARD
+   ========================================================= */
+
+.result-card {
   --tone: var(--safe);
   --tone-bg: var(--safe-bg);
   --tone-line: var(--safe-line);
   --tone-text: var(--safe-text);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
   margin-top: 26px;
   padding: 24px;
   background: var(--tone-bg);
@@ -1202,42 +1371,73 @@ button.scanner-choice:hover {
   border-radius: var(--radius-md);
 }
 
-.scan-result.tone-danger {
+.sms-scanner .result-card {
+  margin-top: 0;
+}
+
+.result-card.tone-danger {
   --tone: var(--danger);
   --tone-bg: var(--danger-bg);
   --tone-line: var(--danger-line);
   --tone-text: var(--danger-text);
 }
 
-.scan-result.tone-warning {
+.result-card.tone-warning {
   --tone: var(--warning);
   --tone-bg: var(--warning-bg);
   --tone-line: var(--warning-line);
   --tone-text: var(--warning-text);
 }
 
-.result-top {
+.animations-enabled .result-card {
+  animation: result-in 0.35s ease;
+}
+
+@keyframes result-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.result-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
-  margin-bottom: 22px;
 }
 
-.result-kicker {
+.result-icon {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  background: var(--score-bg);
+  border: 1px solid var(--tone-line);
+  border-radius: 15px;
+}
+
+.result-heading {
+  flex: 1;
+  min-width: 180px;
+}
+
+.result-eyebrow {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
 }
 
-.scan-result h2 {
+.result-card h2 {
   color: var(--tone-text);
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 800;
-  letter-spacing: -0.6px;
-  line-height: 1.1;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
 }
 
 .risk-badge {
@@ -1246,79 +1446,139 @@ button.scanner-choice:hover {
   color: #fff;
   font-size: 12px;
   font-weight: 800;
+  text-transform: capitalize;
   background: var(--tone);
   border-radius: 999px;
 }
 
-.score-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  margin-bottom: 20px;
-}
+/* ---------- Meter ---------- */
 
-.score-item {
-  padding: 16px 18px;
+.result-meter {
+  padding: 14px 18px;
   background: var(--score-bg);
   border: 1px solid var(--tone-line);
   border-radius: var(--radius-sm);
 }
 
-.score-row {
+.result-meter-top {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
-.score-row span {
+.result-meter-top span {
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 600;
 }
 
-.score-row strong {
+.result-meter-top strong {
   color: var(--text);
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.4px;
 }
 
-.bar {
-  height: 8px;
+.result-meter-track {
+  height: 10px;
   overflow: hidden;
   background: var(--bar-track);
   border-radius: 999px;
 }
 
-.bar-fill {
+.result-meter-fill {
   height: 100%;
   background: var(--tone);
   border-radius: 999px;
   transition: width 0.6s ease;
 }
 
-.message-box {
-  padding: 16px 18px;
-  margin-bottom: 18px;
+/* ---------- Caution + red flags ---------- */
+
+.result-caution {
+  padding: 14px 16px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.6;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-line);
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius-sm);
+}
+
+.result-caution p {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.result-section h4 {
+  margin-bottom: 10px;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.flag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+}
+
+.flag-list li {
+  padding: 6px 13px;
+  color: var(--danger-text);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-line);
+  border-radius: 999px;
+}
+
+/* ---------- Model boxes ---------- */
+
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.model-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 16px;
   background: var(--score-bg);
   border: 1px solid var(--tone-line);
   border-radius: var(--radius-sm);
 }
 
-.message-box span {
-  display: block;
-  margin-bottom: 8px;
+.model-box span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
-.message-box p {
+.model-box strong {
   color: var(--text);
   font-size: 14px;
-  line-height: 1.75;
+  font-weight: 800;
+}
+
+.extracted-text {
+  max-height: 200px;
+  overflow: auto;
+  padding: 13px 16px;
+  color: var(--text);
+  font-size: 13.5px;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+  line-height: 1.7;
+  background: var(--score-bg);
+  border: 1px solid var(--tone-line);
+  border-radius: var(--radius-sm);
 }
 
 .result-warning {
@@ -1327,7 +1587,9 @@ button.scanner-choice:hover {
   line-height: 1.7;
 }
 
-/* ---------- Screenshot scanner ---------- */
+/* =========================================================
+   SCREENSHOT / PDF SCANNER
+   ========================================================= */
 
 .screenshot-upload-area {
   padding: 35px 20px;
@@ -1496,12 +1758,6 @@ button.scanner-choice:hover {
   margin-top: 6px;
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.7;
-}
-
-.extracted-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   line-height: 1.7;
 }
 
@@ -2351,6 +2607,7 @@ button.scanner-choice:hover {
 
 .app.hover-disabled .theme-card:hover,
 .app.hover-disabled .mode-option:hover,
+.app.hover-disabled .lang-option:hover,
 .app.hover-disabled .scanner-choice:hover,
 .app.hover-disabled .action-list button:hover {
   transform: none;
@@ -2529,7 +2786,7 @@ button.scanner-choice:hover {
     flex-wrap: wrap;
   }
 
-  .score-grid,
+  .lang-switch,
   .scanner-choice-grid,
   .screenshot-info-grid,
   .settings-select-grid,
@@ -2537,7 +2794,10 @@ button.scanner-choice:hover {
     grid-template-columns: 1fr;
   }
 
-  .result-top,
+  .sms-shortcut {
+    display: none;
+  }
+
   .history-top,
   .history-heading,
   .preview-heading {
@@ -2594,40 +2854,14 @@ button.scanner-choice:hover {
   }
 }
 
-.sms-language-selector {
-  margin: 20px 0;
-}
-
-.sms-language-selector label {
-  display: block;
-  margin-bottom: 9px;
-  font-weight: 600;
-}
-
-.sms-language-selector select {
-  width: 100%;
-  max-width: 450px;
-  padding: 12px 14px;
-  border: 1px solid var(--border-color, #d1d5db);
-  border-radius: 10px;
-  background: var(--surface, #ffffff);
-  color: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.sms-language-selector p {
-  margin-top: 8px;
-  font-size: 13px;
-  opacity: 0.75;
-}
-/* Cybersecurity background inside the existing Dashboard section */
+/* =========================================================
+   DASHBOARD HERO VIDEO BACKGROUND
+   ========================================================= */
 
 .hero {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  /* Keep the existing section size */
 }
 
 .hero-video {

@@ -74,6 +74,75 @@ function loadSettings() {
   }
 }
 
+/* ---------- SMS scanner helpers ---------- */
+
+const LANGUAGE_OPTIONS = [
+  { id: "urdu", label: "اردو", sub: "Urdu" },
+  { id: "roman_urdu", label: "Roman Urdu", sub: "Latin script" },
+  { id: "english", label: "English", sub: "English SMS" }
+];
+
+const SMS_SAMPLES = [
+  {
+    label: "Prize scam",
+    lang: "english",
+    text: "Congratulations! You won Rs 10000000 in our lottery. Contact now and share your CNIC and personal details to claim your prize."
+  },
+  {
+    label: "Bank alert",
+    lang: "roman_urdu",
+    text: "Aap ka bank account block ho jayega. Abhi apna OTP aur PIN is number par bhejein: 0300-1234567"
+  },
+  {
+    label: "Normal message",
+    lang: "roman_urdu",
+    text: "Assalam o alaikum, kal meeting 3 baje hai. Please time par aa jana."
+  }
+];
+
+function detectLanguageHint(text) {
+  if (!text.trim()) return null;
+
+  if (/[\u0600-\u06FF]/.test(text)) return "urdu";
+
+  const englishWords = [
+    "the", "you", "your", "and", "from", "now", "share", "details",
+    "please", "contact", "won", "got", "click", "account", "claim"
+  ];
+
+  const words = text.toLowerCase().match(/[a-z]+/g) || [];
+  const hits = words.filter((w) => englishWords.includes(w)).length;
+
+  return hits >= 2 ? "english" : null;
+}
+
+function findRedFlags(text) {
+  const checks = [
+    {
+      label: "Prize / money offer",
+      re: /(won|winner|prize|lottery|jackpot|inam|bonus|cash|rupee|\brs\.?\s?\d|\d+\s?(lakh|crore|million)|\b[1-9]\d{7,}\b)/i
+    },
+    {
+      label: "Asks for personal or banking info",
+      re: /(personal|details|cnic|\bpin\b|otp|password|account number|verification code)/i
+    },
+    {
+      label: "Creates urgency",
+      re: /(\bnow\b|urgent|immediately|expire|last chance|jaldi|fori|abhi)/i
+    },
+    {
+      label: "Contains a link",
+      re: /(https?:\/\/|www\.|bit\.ly)/i
+    },
+    {
+      label: "Asks you to contact / reply",
+      re: /(contact|call us|whatsapp|reply|click)/i
+    }
+  ];
+
+  return checks.filter((c) => c.re.test(text)).map((c) => c.label);
+}
+
 /* ---------- Presentation helpers ---------- */
 
 function getTone(item) {
@@ -142,8 +211,9 @@ function App() {
   /* ---------- SMS scanner state ---------- */
 
   const [message, setMessage] = useState("");
-  const [smsLanguage, setSmsLanguage] = useState("urdu");
+  const [smsLanguage, setSmsLanguage] = useState("roman_urdu");
   const [result, setResult] = useState(null);
+  const [scannedText, setScannedText] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -151,6 +221,7 @@ function App() {
 
   const [emailText, setEmailText] = useState("");
   const [emailResult, setEmailResult] = useState(null);
+  const [scannedEmailText, setScannedEmailText] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
 
@@ -278,6 +349,7 @@ function App() {
         );
       }
 
+      setScannedText(message.trim());
       setResult(data);
 
       saveHistory({
@@ -336,6 +408,7 @@ function App() {
         );
       }
 
+      setScannedEmailText(emailText.trim());
       setEmailResult(data);
 
       saveHistory({
@@ -468,7 +541,8 @@ function App() {
       setScreenshotLoading(false);
     }
   }
-    function clearScreenshot() {
+
+  function clearScreenshot() {
     if (screenshotPreview) {
       URL.revokeObjectURL(screenshotPreview);
     }
@@ -711,22 +785,18 @@ function App() {
             <p>Choose what you want to do.</p>
 
             <div className="action-list">
-              <button
-                onClick={() => navigateTo("Scanner Home")}
-              >
+              <button onClick={() => navigateTo("Scanner Home")}>
                 <span>🔍</span>
 
                 <div>
                   <strong>Open Scam Scanner</strong>
-                  <p>Choose SMS, Email or Screenshot scanning</p>
+                  <p>Choose SMS, Email, Screenshot or PDF scanning</p>
                 </div>
 
                 <b>→</b>
               </button>
 
-              <button
-                onClick={() => navigateTo("Scan History")}
-              >
+              <button onClick={() => navigateTo("Scan History")}>
                 <span>📋</span>
 
                 <div>
@@ -737,9 +807,7 @@ function App() {
                 <b>→</b>
               </button>
 
-              <button
-                onClick={() => navigateTo("Settings")}
-              >
+              <button onClick={() => navigateTo("Settings")}>
                 <span>🎨</span>
 
                 <div>
@@ -853,12 +921,272 @@ function App() {
       </section>
     );
   }
-  
+
+  /* ---------- Shared analysis result ---------- */
+
+  function renderResult(data, sourceText = "") {
+    if (!data) return null;
+
+    const tone = getTone(data);
+    const icon =
+      tone === "danger" ? "🚨" : tone === "warning" ? "⚠️" : "✅";
+
+    const meterValue =
+      data.phishing_score !== undefined
+        ? toPercent(data.phishing_score)
+        : data.confidence !== undefined
+        ? toPercent(data.confidence)
+        : null;
+
+    const meterLabel =
+      data.phishing_score !== undefined
+        ? "Phishing score"
+        : "Model confidence";
+
+    const textToCheck =
+      typeof sourceText === "string" && sourceText
+        ? sourceText
+        : data.extracted_text || "";
+
+    const redFlags = textToCheck ? findRedFlags(textToCheck) : [];
+    const contradiction = tone === "safe" && redFlags.length >= 2;
+
+    return (
+      <div className={`result-card tone-${tone}`}>
+        <div className="result-header">
+          <div className="result-icon">{icon}</div>
+
+          <div className="result-heading">
+            <span className="result-eyebrow">Analysis Result</span>
+            <h2>{data.result || "Analysis Complete"}</h2>
+          </div>
+
+          <span className="risk-badge">
+            {data.risk_level || "N/A"} risk
+          </span>
+        </div>
+
+        {meterValue !== null && (
+          <div className="result-meter">
+            <div className="result-meter-top">
+              <span>{meterLabel}</span>
+              <strong>{meterValue}%</strong>
+            </div>
+
+            <div className="result-meter-track">
+              <div
+                className="result-meter-fill"
+                style={{ width: `${meterValue}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {contradiction && (
+          <div className="result-caution">
+            <strong>
+              ⚠️ Be careful: the model says this looks safe, but the
+              message contains several scam warning signs.
+            </strong>
+            <p>
+              AI models can make mistakes, especially with spelling errors
+              or when the wrong language is selected. Do not share personal
+              details or contact the sender.
+            </p>
+          </div>
+        )}
+
+        {redFlags.length > 0 && (
+          <div className="result-section">
+            <h4>🚩 Warning signs found</h4>
+
+            <ul className="flag-list">
+              {redFlags.map((flag) => (
+                <li key={flag}>{flag}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {(data.pakistan_sms_analysis || data.english_sms_analysis) && (
+          <div className="model-grid">
+            {data.pakistan_sms_analysis && (
+              <div className="model-box">
+                <span>Pakistan SMS model</span>
+                <strong>{data.pakistan_sms_analysis.result}</strong>
+              </div>
+            )}
+
+            {data.english_sms_analysis && (
+              <div className="model-box">
+                <span>English SMS model</span>
+                <strong>{data.english_sms_analysis.result}</strong>
+              </div>
+            )}
+          </div>
+        )}
+
+        {data.extracted_text && (
+          <div className="result-section">
+            <h4>Extracted text</h4>
+            <p className="extracted-text">{data.extracted_text}</p>
+          </div>
+        )}
+
+        {data.warning && (
+          <p className="result-warning">{data.warning}</p>
+        )}
+      </div>
+    );
+  }
+
+  /* ---------- SMS scanner ---------- */
+
+  function renderSmsScanner() {
+    const hint = detectLanguageHint(message);
+    const showHint = hint && hint !== smsLanguage;
+    const hintLabel = LANGUAGE_OPTIONS.find((l) => l.id === hint)?.sub;
+
+    return (
+      <section className="content-card scanner-card sms-scanner">
+        <div className="scanner-head">
+          <div className="scanner-head-icon">💬</div>
+          <div>
+            <h2>Scam SMS Scanner</h2>
+            <p>
+              Analyze Urdu, Roman Urdu and English messages for potential scams.
+            </p>
+          </div>
+        </div>
+
+        <div className="sms-field">
+          <span className="sms-label">1. Message language</span>
+
+          <div
+            className="lang-switch"
+            role="radiogroup"
+            aria-label="Message language"
+          >
+            {LANGUAGE_OPTIONS.map((lang) => (
+              <button
+                key={lang.id}
+                type="button"
+                role="radio"
+                aria-checked={smsLanguage === lang.id}
+                className={`lang-option ${
+                  smsLanguage === lang.id ? "selected" : ""
+                }`}
+                onClick={() => setSmsLanguage(lang.id)}
+              >
+                <strong>{lang.label}</strong>
+                <small>{lang.sub}</small>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="sms-field">
+          <div className="sms-label-row">
+            <span className="sms-label">2. Your message</span>
+
+            <div className="sample-chips">
+              <small>Try a sample:</small>
+
+              {SMS_SAMPLES.map((sample) => (
+                <button
+                  key={sample.label}
+                  type="button"
+                  className="sample-chip"
+                  onClick={() => {
+                    setMessage(sample.text);
+                    setSmsLanguage(sample.lang);
+                    setResult(null);
+                    setError("");
+                  }}
+                >
+                  {sample.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="sms-textarea-wrap">
+            <textarea
+              id="smsInput"
+              value={message}
+              maxLength={1000}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !loading) {
+                  scanMessage();
+                }
+              }}
+              placeholder="Paste your suspicious SMS or WhatsApp message here..."
+              rows={7}
+              dir="auto"
+            />
+
+            <span className="sms-char-count">
+              {message.length} / 1000
+            </span>
+          </div>
+
+          {showHint && (
+            <div className="language-hint">
+              <span>
+                💡 This looks like <strong>{hintLabel}</strong> text, but a
+                different language is selected.
+              </span>
+
+              <button type="button" onClick={() => setSmsLanguage(hint)}>
+                Switch to {hintLabel}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="sms-actions">
+          <button
+            className="primary-button"
+            onClick={scanMessage}
+            disabled={loading}
+          >
+            {loading ? (
+              <>
+                <span className="btn-spinner" /> Analyzing...
+              </>
+            ) : (
+              "🔍 Analyze Message"
+            )}
+          </button>
+
+          <button
+            className="secondary-button"
+            disabled={loading}
+            onClick={() => {
+              setMessage("");
+              setResult(null);
+              setError("");
+            }}
+          >
+            Clear
+          </button>
+
+          <small className="sms-shortcut">Ctrl + Enter to scan</small>
+        </div>
+
+        {error && <div className="error-message">⚠️ {error}</div>}
+
+        {renderResult(result, scannedText)}
+      </section>
+    );
+  }
+
   /* ---------- Email scanner ---------- */
 
   function renderEmailScanner() {
     return (
-      <section className="content-card scanner-card">
+      <section className="content-card scanner-card sms-scanner">
         <div className="scanner-head">
           <div className="scanner-head-icon">📧</div>
           <div>
@@ -867,32 +1195,53 @@ function App() {
           </div>
         </div>
 
-        <label htmlFor="emailInput">Enter email content</label>
+        <div className="sms-field">
+          <span className="sms-label">Email content</span>
 
-        <div className="textarea-wrap">
-          <textarea
-            id="emailInput"
-            value={emailText}
-            onChange={(e) => setEmailText(e.target.value)}
-            placeholder="Paste the email text here..."
-            rows={9}
-          />
-          <span className="char-count">
-            {emailText.length} characters
-          </span>
+          <div className="sms-textarea-wrap">
+            <textarea
+              id="emailInput"
+              value={emailText}
+              maxLength={5000}
+              onChange={(e) => setEmailText(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  (e.ctrlKey || e.metaKey) &&
+                  e.key === "Enter" &&
+                  !emailLoading
+                ) {
+                  scanEmail();
+                }
+              }}
+              placeholder="Paste the email text here..."
+              rows={9}
+              dir="auto"
+            />
+
+            <span className="sms-char-count">
+              {emailText.length} / 5000
+            </span>
+          </div>
         </div>
 
-        <div className="scanner-actions">
+        <div className="sms-actions">
           <button
             className="primary-button"
             onClick={scanEmail}
             disabled={emailLoading}
           >
-            {emailLoading ? "Analyzing..." : "📧 Analyze Email"}
+            {emailLoading ? (
+              <>
+                <span className="btn-spinner" /> Analyzing...
+              </>
+            ) : (
+              "📧 Analyze Email"
+            )}
           </button>
 
           <button
             className="secondary-button"
+            disabled={emailLoading}
             onClick={() => {
               setEmailText("");
               setEmailResult(null);
@@ -901,13 +1250,15 @@ function App() {
           >
             Clear
           </button>
+
+          <small className="sms-shortcut">Ctrl + Enter to scan</small>
         </div>
 
         {emailError && (
-          <div className="error-message">{emailError}</div>
+          <div className="error-message">⚠️ {emailError}</div>
         )}
 
-        {renderResult(emailResult, true)}
+        {renderResult(emailResult, scannedEmailText)}
       </section>
     );
   }
@@ -1011,7 +1362,7 @@ function App() {
         )}
 
         {screenshotError && (
-          <div className="error-message">{screenshotError}</div>
+          <div className="error-message">⚠️ {screenshotError}</div>
         )}
 
         {screenshotLoading && (
@@ -1023,7 +1374,7 @@ function App() {
           </div>
         )}
 
-        {renderResult(screenshotResult, false, true)}
+        {renderResult(screenshotResult)}
 
         <div className="screenshot-information">
           <h3>How Screenshot Scanning Works</h3>
@@ -1145,7 +1496,7 @@ function App() {
         )}
 
         {pdfError && (
-          <div className="error-message">{pdfError}</div>
+          <div className="error-message">⚠️ {pdfError}</div>
         )}
 
         {pdfLoading && (
@@ -1155,7 +1506,7 @@ function App() {
           </div>
         )}
 
-        {renderResult(pdfResult, false, false, true)}
+        {renderResult(pdfResult)}
 
         <div className="screenshot-information">
           <h3>How PDF Scanning Works</h3>
@@ -1360,7 +1711,8 @@ function App() {
       </section>
     );
   }
-    /* ---------- Settings ---------- */
+
+  /* ---------- Settings ---------- */
 
   function renderSettings() {
     const themeList =
