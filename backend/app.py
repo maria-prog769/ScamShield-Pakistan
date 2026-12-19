@@ -20,23 +20,30 @@ import fitz
 
 from email_detector import detect_email
 
+
 # --------------------------------------------------
 # TESSERACT OCR CONFIGURATION
 # --------------------------------------------------
 
-tesseract_path = shutil.which("tesseract")
+if os.name == "nt":
 
-# Windows fallback
-if not tesseract_path and os.name == "nt":
     windows_path = Path(
         r"C:\Program Files\Tesseract-OCR\tesseract.exe"
     )
 
     if windows_path.exists():
-        tesseract_path = str(windows_path)
+        pytesseract.pytesseract.tesseract_cmd = str(
+            windows_path
+        )
 
-if tesseract_path:
-    pytesseract.pytesseract.tesseract_cmd = tesseract_path
+else:
+
+    linux_path = shutil.which("tesseract")
+
+    if linux_path:
+        pytesseract.pytesseract.tesseract_cmd = linux_path
+
+
 # --------------------------------------------------
 # FLASK CONFIGURATION
 # --------------------------------------------------
@@ -63,10 +70,6 @@ ENGLISH_SMS_MODEL_PATH = (
 # --------------------------------------------------
 # OCR AND PDF CONFIGURATION
 # --------------------------------------------------
-
-pytesseract.pytesseract.tesseract_cmd = (
-    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-)
 
 OCR_LANGUAGE = "eng+urd"
 
@@ -211,8 +214,6 @@ def analyze_suspicious_patterns(text):
             score += points
             indicators.append(description)
 
-    # Shortened links
-
     shortened_link = bool(
         re.search(
             r"https?://(?:bit\.ly|tinyurl\.com|t\.co|"
@@ -228,16 +229,12 @@ def analyze_suspicious_patterns(text):
         "Shortened URL detected"
     )
 
-    # Other external links
-
     has_link = bool(
         re.search(
             r"https?://|www\.",
             normalized
         )
     )
-
-    # Urgent language
 
     urgency_pattern = (
         r"\b(urgent|immediately|limited time|"
@@ -250,8 +247,6 @@ def analyze_suspicious_patterns(text):
         2,
         "Urgent or time-limited language"
     )
-
-    # Free rewards, cash and prizes
 
     reward_pattern = (
         r"\b(free|prize|reward|cash|winner|"
@@ -269,8 +264,6 @@ def analyze_suspicious_patterns(text):
         "Free reward, cash or prize claim"
     )
 
-    # Money amount
-
     money_pattern = (
         r"\b(rs\.?|pkr|rupees?)\s*"
         r"\d[\d,]*(?:\.\d+)?"
@@ -286,8 +279,6 @@ def analyze_suspicious_patterns(text):
         "Money amount associated with a reward"
     )
 
-    # Requests to open or click links
-
     click_pattern = (
         r"\b(click|open|tap|visit|follow)\b.{0,35}"
         r"\b(link|url|website|below|here|isko)\b"
@@ -302,8 +293,6 @@ def analyze_suspicious_patterns(text):
         "Request to open an external link"
     )
 
-    # Government benefit names
-
     government_pattern = (
         r"\b(ehsaas|ehsas|bisp|"
         r"benazir income support)\b"
@@ -316,8 +305,6 @@ def analyze_suspicious_patterns(text):
         2,
         "Government benefit name combined with a reward link"
     )
-
-    # Requests for sensitive information
 
     sensitive_pattern = (
         r"\b(otp|pin|password|"
@@ -417,8 +404,6 @@ def extract_screenshot_text(image):
 
         return extracted_text, average_confidence
 
-    # First OCR pass
-
     first_text, first_confidence = run_ocr(image, 6)
 
     if (
@@ -427,8 +412,6 @@ def extract_screenshot_text(image):
     ):
 
         return first_text, round(first_confidence, 2)
-
-    # Second OCR pass
 
     enhanced_image = ImageEnhance.Sharpness(
         image
@@ -581,16 +564,12 @@ def extract_pdf_text(pdf_bytes):
 
             page_text = page.get_text("text").strip()
 
-            # Extract embedded text first
-
             if len(page_text) >= PDF_TEXT_MINIMUM:
 
                 text_pages += 1
                 extraction_methods.add("Embedded PDF text")
 
             else:
-
-                # OCR scanned PDF pages
 
                 pixmap = page.get_pixmap(
                     matrix=fitz.Matrix(2, 2),
@@ -675,13 +654,27 @@ def home():
 @app.route("/api/health", methods=["GET"])
 def health():
 
+    try:
+
+        tesseract_version = str(
+            pytesseract.get_tesseract_version()
+        )
+
+        ocr_status = True
+
+    except Exception:
+
+        tesseract_version = None
+        ocr_status = False
+
     return jsonify({
         "status": "success",
         "sms_model_loaded": True,
         "english_sms_model_loaded": True,
         "email_model_loaded": True,
-        "screenshot_ocr": True,
-        "pdf_scanner": True
+        "screenshot_ocr": ocr_status,
+        "pdf_scanner": ocr_status,
+        "tesseract_version": tesseract_version
     })
 
 

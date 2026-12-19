@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
+// Backend API configuration
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL ||
+  "http://127.0.0.1:5000"
+).replace(/\/+$/, "");
+
 /* ---------- Theme catalogue ---------- */
 
 const lightThemes = [
@@ -326,9 +332,9 @@ function App() {
 
     try {
       const endpoint =
-        smsLanguage === "english"
-          ? "http://127.0.0.1:5000/api/scan-english-sms"
-          : "http://127.0.0.1:5000/api/scan";
+  smsLanguage === "english"
+    ? `${API_BASE_URL}/api/scan-english-sms`
+    : `${API_BASE_URL}/api/scan`;
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -387,7 +393,7 @@ function App() {
 
     try {
       const response = await fetch(
-        "http://127.0.0.1:5000/api/scan-email",
+        `${API_BASE_URL}/api/scan-email`,
         {
           method: "POST",
           headers: {
@@ -505,7 +511,7 @@ function App() {
       formData.append("image", screenshotFile);
 
       const response = await fetch(
-        "http://127.0.0.1:5000/api/scan-screenshot",
+        `${API_BASE_URL}/api/scan-screenshot`,
         {
           method: "POST",
           body: formData
@@ -599,7 +605,7 @@ function App() {
       formData.append("pdf", pdfFile);
 
       const response = await fetch(
-        "http://127.0.0.1:5000/api/scan-pdf",
+        `${API_BASE_URL}/api/scan-pdf`,
         {
           method: "POST",
           body: formData
