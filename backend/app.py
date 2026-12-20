@@ -24,11 +24,18 @@ from email_detector import detect_email
 # --------------------------------------------------
 
 app = Flask(__name__)
-CORS(app)
 
-app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024
-
-BASE_DIR = Path(__file__).resolve().parent.parent
+CORS(
+    app,
+    resources={
+        r"/api/*": {
+            "origins": [
+                "https://scam-shield-pakistan.vercel.app",
+                "http://localhost:5173"
+            ]
+        }
+    }
+)
 
 
 # --------------------------------------------------
