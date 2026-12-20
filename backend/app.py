@@ -180,44 +180,126 @@ def analyze_english_sms(message):
 def analyze_suspicious_patterns(text):
 
     normalized = text.lower()
-
     score = 0
     indicators = []
 
     def add_indicator(condition, points, description):
-
         nonlocal score
-
         if condition:
-
             score += points
             indicators.append(description)
 
-    # Shortened links
+    has_link = bool(re.search(r"https?://|www\.", normalized))
 
-    shortened_link = bool(
-        re.search(
-            r"https?://(?:bit\.ly|tinyurl\.com|t\.co|"
-            r"goo\.gl|is\.gd|cutt\.ly|rb\.gy|"
-            r"shorturl\.at|ow\.ly)/\S+",
-            normalized
-        )
-    )
-
+    # Suspicious links
     add_indicator(
-        shortened_link,
+        bool(re.search(
+            r"https?://(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|"
+            r"is\.gd|cutt\.ly|rb\.gy)/\S+",
+            normalized
+        )),
         3,
         "Shortened URL detected"
     )
 
-    # Other external links
-
-    has_link = bool(
-        re.search(
-            r"https?://|www\.",
-            normalized
-        )
+    add_indicator(
+        has_link,
+        1,
+        "Contains an external link"
     )
+
+    # Urgency
+    urgency_pattern = (
+        r"\b(urgent|immediately|limited time|act now|"
+        r"hurry|within 24 hours|jaldi|foran|abhi)\b"
+    )
+
+    add_indicator(
+        bool(re.search(urgency_pattern, normalized)),
+        2,
+        "Creates urgency"
+    )
+
+    # Account threats
+    account_threat = (
+        r"\b(account|profile|bank|apple id)\b.{0,70}"
+        r"\b(locked|blocked|suspended|disabled|closed|"
+        r"terminated|permanently)\b"
+        r"|\b(locked|blocked|suspended|disabled|closed)\b"
+        r".{0,70}\b(account|profile|bank)\b"
+    )
+
+    add_indicator(
+        bool(re.search(account_threat, normalized)),
+        3,
+        "Threatens account suspension or closure"
+    )
+
+    # Sensitive information requests
+    sensitive_request = (
+        r"\b(verify|confirm|submit|provide|share|enter)\b"
+        r".{0,60}\b(personal information|personal details|"
+        r"banking information|account details|password|"
+        r"otp|pin|verification code|card details)\b"
+        r"|\b(personal information|banking information|"
+        r"account details|password|otp|pin|card details)\b"
+        r".{0,60}\b(verify|confirm|submit|provide|share|enter)\b"
+    )
+
+    add_indicator(
+        bool(re.search(sensitive_request, normalized)),
+        3,
+        "Requests sensitive personal or banking information"
+    )
+
+    # Requests to click a link
+    click_pattern = (
+        r"\b(click|open|tap|visit|follow)\b.{0,50}"
+        r"\b(link|url|website|below|here)\b"
+    )
+
+    add_indicator(
+        bool(re.search(click_pattern, normalized)) and has_link,
+        2,
+        "Encourages opening an external link"
+    )
+
+    # Rewards and money
+    reward_pattern = (
+        r"\b(free|prize|reward|cash|winner|won|winning|"
+        r"gift|inaam|muft|lottery|bonus)\b"
+    )
+
+    has_reward = bool(re.search(reward_pattern, normalized))
+
+    add_indicator(
+        has_reward,
+        2,
+        "Contains a reward or prize claim"
+    )
+
+    money_pattern = r"\b(rs\.?|pkr|rupees?)\s*\d[\d,]*(?:\.\d+)?"
+
+    add_indicator(
+        bool(re.search(money_pattern, normalized)) and has_reward,
+        2,
+        "Money amount associated with a reward"
+    )
+
+    if score >= 5:
+        risk = "High"
+    elif score >= 2:
+        risk = "Medium"
+    else:
+        risk = "Low"
+
+    return {
+        "score": score,
+        "risk_level": risk,
+        "indicators": indicators,
+        "suspicious": score >= 2
+    }
+
 
     # Urgent language
 
@@ -446,63 +528,78 @@ def extract_screenshot_text(image):
 # SCREENSHOT AND PDF TEXT ANALYSIS
 # --------------------------------------------------
 
+
 def analyze_screenshot_text(text):
 
     pakistan_sms_analysis = analyze_message(text)
-
     english_sms_analysis = analyze_english_sms(text)
-
     heuristic_analysis = analyze_suspicious_patterns(text)
 
-    pakistan_is_scam = (
-        pakistan_sms_analysis["prediction"] == 1
-    )
+    # Also check screenshot text with the Email Model
+    email_analysis = None
+    email_is_scam = False
 
-    english_is_scam = (
-        english_sms_analysis["prediction"] == 1
-    )
+    try:
+        email_analysis = detect_email(text)
+
+        if isinstance(email_analysis, dict):
+            prediction = email_analysis.get("prediction")
+
+            if isinstance(prediction, (int, float)):
+                email_is_scam = int(prediction) == 1
+
+            result_text = str(
+                email_analysis.get("result", "")
+            ).lower()
+
+            label_text = str(
+                email_analysis.get("label", "")
+            ).lower()
+
+            combined_text = result_text + " " + label_text
+
+            if any(word in combined_text for word in [
+                "scam", "phishing", "suspicious"
+            ]):
+                email_is_scam = True
+
+    except Exception as error:
+        print("Email model screenshot analysis:", error)
+
+    pakistan_is_scam = pakistan_sms_analysis["prediction"] == 1
+    english_is_scam = english_sms_analysis["prediction"] == 1
 
     heuristic_score = heuristic_analysis["score"]
 
-    if pakistan_is_scam and english_is_scam:
+    scam_models = sum([
+        pakistan_is_scam,
+        english_is_scam,
+        email_is_scam
+    ])
+
+    if scam_models >= 2 or heuristic_score >= 5:
 
         combined_result = "Likely Scam"
         combined_risk = "High"
         combined_prediction = 1
 
         explanation = (
-            "Both SMS models identified suspicious content. "
-            "Review the content carefully."
-        )
-
-    elif heuristic_score >= 5:
-
-        combined_result = "Likely Scam"
-        combined_risk = "High"
-        combined_prediction = 1
-
-        explanation = (
-            "Multiple suspicious patterns were detected, "
-            "such as reward claims, urgency or suspicious links. "
-            "Treat this content as potentially fraudulent."
+            "Multiple detection methods or strong suspicious "
+            "patterns identified potentially fraudulent content."
         )
 
     elif (
-        pakistan_is_scam
-        or english_is_scam
+        scam_models >= 1
         or heuristic_score >= 2
     ):
 
-        combined_result = (
-            "Suspicious - Review Recommended"
-        )
-
+        combined_result = "Suspicious - Review Recommended"
         combined_risk = "Medium"
         combined_prediction = 1
 
         explanation = (
-            "At least one detection method identified "
-            "suspicious content. Manual review is recommended."
+            "At least one detection method identified suspicious "
+            "content. Manual review is recommended."
         )
 
     else:
@@ -523,6 +620,7 @@ def analyze_screenshot_text(text):
         "explanation": explanation,
         "pakistan_sms_analysis": pakistan_sms_analysis,
         "english_sms_analysis": english_sms_analysis,
+        "email_analysis": email_analysis,
         "heuristic_analysis": heuristic_analysis
     }
 
