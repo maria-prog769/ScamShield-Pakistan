@@ -25,6 +25,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # --------------------------------------------------
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 CORS(
     app,
@@ -427,33 +428,24 @@ def analyze_suspicious_patterns(text):
 # SCREENSHOT OCR - OPTIMIZED TWO-PASS PROCESSING
 # --------------------------------------------------
 
+
 def extract_screenshot_text(image):
 
+    # Correct image orientation
     image = ImageOps.exif_transpose(image)
+
+    # Convert to RGB
     image = image.convert("RGB")
+
+    # Limit both width and height to reduce memory usage
+    image.thumbnail(
+        (1600, 1600),
+        Image.Resampling.LANCZOS
+    )
+
+    # Image preprocessing
     image = ImageOps.grayscale(image)
     image = ImageOps.autocontrast(image)
-
-    if image.width > 1800:
-
-        scale = 1800 / image.width
-
-        image = image.resize(
-            (1800, max(1, int(image.height * scale))),
-            Image.Resampling.LANCZOS
-        )
-
-    elif image.width < 900:
-
-        scale = min(1.5, 900 / image.width)
-
-        image = image.resize(
-            (
-                max(1, int(image.width * scale)),
-                max(1, int(image.height * scale))
-            ),
-            Image.Resampling.LANCZOS
-        )
 
     def run_ocr(processed_image, page_mode):
 
@@ -495,7 +487,6 @@ def extract_screenshot_text(image):
         return extracted_text, average_confidence
 
     # First OCR pass
-
     first_text, first_confidence = run_ocr(image, 6)
 
     if (
@@ -506,7 +497,6 @@ def extract_screenshot_text(image):
         return first_text, round(first_confidence, 2)
 
     # Second OCR pass
-
     enhanced_image = ImageEnhance.Sharpness(
         image
     ).enhance(1.8)
