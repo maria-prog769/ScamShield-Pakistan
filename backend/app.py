@@ -15,9 +15,10 @@ import joblib
 import io
 import re
 import fitz
+import shutil
 
 from email_detector import detect_email
-
+BASE_DIR = Path(__file__).resolve().parent.parent
 
 # --------------------------------------------------
 # FLASK CONFIGURATION
@@ -53,9 +54,14 @@ ENGLISH_SMS_MODEL_PATH = (
 # OCR AND PDF CONFIGURATION
 # --------------------------------------------------
 
-pytesseract.pytesseract.tesseract_cmd = (
-    r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-)
+tesseract_path = shutil.which("tesseract")
+
+if tesseract_path:
+    pytesseract.pytesseract.tesseract_cmd = tesseract_path
+elif Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe").exists():
+    pytesseract.pytesseract.tesseract_cmd = (
+        r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    )
 
 OCR_LANGUAGE = "eng+urd"
 
