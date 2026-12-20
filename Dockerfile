@@ -26,4 +26,4 @@ COPY models/ ./models/
 # Run Flask application
 WORKDIR /app/backend
 
-CMD ["sh", "-c", "gunicorn app:app --bind 0.0.0.0:${PORT:-10000}"]
+CMD ["sh", "-c", "gunicorn app:app --bind 0.0.0.0:${PORT:-10000} --workers 1 --timeout 180 --graceful-timeout 30"]
